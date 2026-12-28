@@ -26,6 +26,7 @@ export class EncounterPicker extends Component {
 		super(parent, 'encounter-picker-root');
 
 		addEncounterFieldPickers(this.rootElem, modEncounter, config.showExecuteProportion);
+		addOnyxiaPvpPickers(this.rootElem, modEncounter);
 
 		// Need to wait so that the encounter and target presets will be loaded.
 		modEncounter.sim.waitForInit().then(() => {
@@ -103,7 +104,7 @@ export class EncounterPicker extends Component {
 					changedEvent: (encounter: Encounter) => encounter.changeEmitter,
 					getValue: (encounter: Encounter) => encounter.primaryTarget.minBaseDamage,
 					setValue: (eventID: EventID, encounter: Encounter, newValue: number) => {
-						encounter.primaryTarget.minBaseDamage = newValue;
+						encounter.targets[0].minBaseDamage = newValue;
 						encounter.targetsChangeEmitter.emit(eventID);
 					},
 				});
@@ -117,7 +118,7 @@ export class EncounterPicker extends Component {
 				targetInputs.length != modEncounter.primaryTarget.targetInputs.length ||
 				modEncounter.primaryTarget.targetInputs.some((ti, i) => ti.label != targetInputs[i].label)
 			) {
-				modEncounter.primaryTarget.targetInputs = targetInputs;
+				modEncounter.targets[0].targetInputs = targetInputs.map(targetInput => TargetInput.clone(targetInput));
 				modEncounter.targetsChangeEmitter.emit(TypedEvent.nextEventID());
 			}
 
@@ -323,7 +324,7 @@ class TargetPicker extends Input<Encounter, TargetProto> {
 		});
 		this.pvpModePicker = new BooleanPicker(section1, null, {
 			label: 'PvP Player',
-			labelTooltip: 'Whether this enemy will be able a PvP player (I.E not able to dodge from behind)',
+			labelTooltip: 'Treats this target as a player, including player avoidance rules. Set Level, Mob Type, Armor and Resilience to match your opponent.',
 			inline: true,
 			reverse: true,
 			changedEvent: () => encounter.targetsChangeEmitter,
@@ -482,6 +483,7 @@ class TargetPicker extends Input<Encounter, TargetProto> {
 	}
 	getInputValue(): TargetProto {
 		return TargetProto.create({
+			...this.getTarget(),
 			id: this.aiPicker.getInputValue(),
 			level: this.levelPicker.getInputValue(),
 			mobType: this.mobTypePicker.getInputValue(),
@@ -559,6 +561,7 @@ class TargetInputPicker extends Input<Encounter, TargetInput> {
 	}
 	getInputValue(): TargetInput {
 		return TargetInput.create({
+			...this.getTargetInput(),
 			boolValue: this.boolPicker ? this.boolPicker.getInputValue() : undefined,
 			numberValue: this.numberPicker ? this.numberPicker.getInputValue() : undefined,
 		});
@@ -599,6 +602,61 @@ class TargetInputPicker extends Input<Encounter, TargetInput> {
 			});
 		}
 	}
+}
+
+function addOnyxiaPvpPickers(rootElem: HTMLElement, encounter: Encounter) {
+	const group = document.createElement('div');
+	group.classList.add('onyxia-pvp-picker', 'w-100');
+	rootElem.appendChild(group);
+
+	const presetButton = document.createElement('button');
+	presetButton.type = 'button';
+	presetButton.classList.add('btn', 'btn-outline-primary', 'mb-2');
+	presetButton.textContent = 'Onyxia PvP · 3.3.5a';
+	presetButton.title = 'Apply an editable level 80 player target: 30,000 health, 10,000 armor, 1,000 resilience and a 60-second limit.';
+	presetButton.addEventListener('click', () => encounter.applyOnyxiaPvpPreset(TypedEvent.nextEventID()));
+	group.appendChild(presetButton);
+
+	const details = document.createElement('div');
+	group.appendChild(details);
+	const statGroup = Input.newGroupContainer();
+	details.appendChild(statGroup);
+	[
+		{ stat: Stat.StatHealth, label: 'Opponent Health', tooltip: 'Example starting health. Use Health ends the fight when this health is depleted; set this to match your opponent.' },
+		{ stat: Stat.StatArmor, label: 'Opponent Armor', tooltip: 'Armor before your armor penetration and debuffs. Set this to match your opponent.' },
+		{ stat: Stat.StatResilience, label: 'Opponent Resilience', tooltip: 'Resilience rating, not a percentage. Set this to match your opponent.' },
+	].forEach(({ stat, label, tooltip }) => {
+		new NumberPicker(statGroup, encounter, {
+			label,
+			labelTooltip: tooltip,
+			inline: true,
+			positive: true,
+			changedEvent: encounter => encounter.targetsChangeEmitter,
+			getValue: encounter => encounter.targets[0]?.stats[stat] || 0,
+			setValue: (eventID, encounter, newValue) => {
+				if (!encounter.targets[0]) return;
+				encounter.targets[0].stats = new Stats(encounter.targets[0].stats)
+					.withStat(stat, Number.isFinite(newValue) ? Math.max(0, newValue) : 0).asArray();
+				encounter.targetsChangeEmitter.emit(eventID);
+			},
+		});
+	});
+	new BooleanPicker(details, encounter, {
+		label: 'Use Health',
+		labelTooltip: 'Stop at the opponent health limit or Duration, whichever comes first. Disable to compare sustained damage for the full Duration.',
+		inline: true,
+		changedEvent: encounter => encounter.changeEmitter,
+		getValue: encounter => encounter.getUseHealth(),
+		setValue: (eventID, encounter, newValue) => encounter.setUseHealth(eventID, newValue),
+	});
+
+	const note = document.createElement('p');
+	note.classList.add('small', 'text-muted', 'mb-0');
+	note.textContent = 'Example opponent stats; adjust them to match your target. The preset keeps your gear, talents, buffs and rotation; review these for PvP. With Use Health enabled, the fight ends at the health or duration limit. Estimates damage against a target; arena movement, line of sight, crowd control and enemy decisions are not modeled.';
+	details.appendChild(note);
+	const update = () => { details.hidden = !encounter.targets[0]?.pvpMode; };
+	encounter.targetsChangeEmitter.on(update);
+	update();
 }
 
 function addEncounterFieldPickers(rootElem: HTMLElement, encounter: Encounter, showExecuteProportion: boolean) {

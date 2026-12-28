@@ -132,7 +132,11 @@ func NewTarget(options *proto.Target, targetIndex int32) *Target {
 	defaultRaidBossLevel := int32(CharacterLevel + 3)
 	target.GCD = target.NewTimer()
 	if target.Level == 0 {
-		target.Level = defaultRaidBossLevel
+		if options.PvpMode {
+			target.Level = CharacterLevel
+		} else {
+			target.Level = defaultRaidBossLevel
+		}
 	}
 	if target.stats[stats.MeleeCrit] == 0 {
 		// Treat any % crit buff an enemy would gain as though it was scaled with level 80 ratings

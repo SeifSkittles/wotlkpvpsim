@@ -31,12 +31,12 @@ export function equalTargetsIgnoreInputs(target1: TargetProto | undefined, targe
 export class Encounter {
 	readonly sim: Sim;
 
-	private duration: number = 180;
-	private durationVariation: number = 5;
-	private executeProportion20: number = 0.2;
-	private executeProportion25: number = 0.25;
-	private executeProportion35: number = 0.35;
-	private useHealth: boolean = false;
+	private duration = 180;
+	private durationVariation = 5;
+	private executeProportion20 = 0.2;
+	private executeProportion25 = 0.25;
+	private executeProportion35 = 0.35;
+	private useHealth = false;
 	targets: Array<TargetProto>;
 	targetsMetadata: UnitMetadataList;
 
@@ -221,6 +221,38 @@ export class Encounter {
 			executeProportion35: 0.35,
 			targets: [Encounter.defaultTargetProto()],
 		}));
+	}
+
+	// An explicit starting point for comparing gear against a player. These stats
+	// are editable examples, not a claim about every Onyxia opponent's gear.
+	applyOnyxiaPvpPreset(eventID: EventID) {
+		TypedEvent.freezeAllAndDo(() => {
+			this.settingsBeforeTimedPreset = null;
+			this.setDuration(eventID, 60);
+			this.setDurationVariation(eventID, 0);
+			this.setExecuteProportion20(eventID, 0.2);
+			this.setExecuteProportion25(eventID, 0.25);
+			this.setExecuteProportion35(eventID, 0.35);
+			this.setUseHealth(eventID, true);
+			this.targets = [Encounter.onyxiaPvpTargetProto()];
+			this.targetsChangeEmitter.emit(eventID);
+		});
+	}
+
+	static onyxiaPvpTargetProto(): TargetProto {
+		return TargetProto.create({
+			name: 'Onyxia PvP opponent (example)',
+			level: 80,
+			mobType: MobType.MobTypeHumanoid,
+			pvpMode: true,
+			tankIndex: -1,
+			spellSchool: SpellSchool.SpellSchoolPhysical,
+			stats: Stats.fromMap({
+				[Stat.StatHealth]: 30000,
+				[Stat.StatArmor]: 10000,
+				[Stat.StatResilience]: 1000,
+			}).asArray(),
+		});
 	}
 
 	static defaultTargetProto(): TargetProto {

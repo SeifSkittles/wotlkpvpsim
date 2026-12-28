@@ -1,3 +1,19 @@
+# Warmane Onyxia edition — WotLK 3.3.5a
+
+This edition improves the supplied WoWSims backport for damage comparisons against a player opponent on Warmane Onyxia. See [WARMANE_ONYXIA.md](WARMANE_ONYXIA.md) for the changes, verification, sources and remaining limits.
+
+**Windows package:** extract the whole ZIP, double-click `Start Onyxia Sim.cmd`, choose your class, then select **Onyxia PvP · 3.3.5a** in the encounter controls. Keep the simulator window open while using the browser. Edit the example opponent's health, armor and resilience, and review your talents, buffs and rotation for PvP. Import your character through **Import → Warmane Armory**, or **Warmane Armory (Paste HTML)** if the Armory cannot be reached.
+
+**Build from source:** install Node 20+ and Go 1.23.4+, then run `npm ci` followed by `npm run build`. This works on Windows without Make or a Linux VM. It generates both protobuf bindings, checks TypeScript, builds all class pages and WebAssembly, and creates `release/OnyxiaSim.exe` on Windows (`release/OnyxiaSim` elsewhere). The protobuf compiler and Go plugin versions are pinned. The first build needs internet access to download them.
+
+**Verify:** `npm test` runs the new frontend/worker regressions plus the Go core, web and integration packages. `npm run test:all` also runs every existing class/item regression suite; `npm run type-check` checks the frontend after `npm run generate`. Existing regression reference files are retained unchanged.
+
+This is a configurable damage simulator. It does not predict arena win rates or simulate an opponent's movement, line of sight, crowd control or tactical decisions. Warmane's private server implementation has not been validated against fresh combat logs in this edition.
+
+Original project documentation follows. Historical upstream build/download instructions below refer to the original project; use the commands above for this edition.
+
+---
+
 Welcome to the WoW WOTLK Classic simulator! If you have questions or are thinking about contributing, [join our discord](https://discord.gg/jJMPr9JWwx "https://discord.gg/jJMPr9JWwx") to chat!
 
 The primary goal of this project is to provide a framework that makes it easy to build a DPS sim for any class/spec, with a polished UI and accurate results. Each community will have ownership / responsibility over their portion of the sim, to ensure accuracy and that their community is represented. By having all the individual sims on the same engine, we can also have a combined 'raid sim' for testing raid compositions.
