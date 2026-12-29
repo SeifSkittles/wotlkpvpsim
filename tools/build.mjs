@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
 const task = process.argv[2] || 'all';
-if (!['all', 'ui', 'generate', 'test', 'test-all', 'test-ui'].includes(task)) {
+if (!['all', 'ui', 'generate', 'test', 'test-all', 'test-ui', 'addon', 'test-addon'].includes(task)) {
 	throw new Error(`Unknown build task: ${task}`);
 }
 const buildDir = path.join(root, '.build');
@@ -95,17 +95,27 @@ function testUI() {
 	run(process.execPath, ['--test', ...tests]);
 }
 
-if (task === 'test-ui') {
+function testAddon() {
+	nodeScript('tools/package-addon.mjs');
+	run('go', ['-C', 'addon/tests', 'test', './...']);
+}
+
+if (task === 'addon') {
+	nodeScript('tools/package-addon.mjs');
+} else if (task === 'test-addon') {
+	testAddon();
+} else if (task === 'test-ui') {
 	testUI();
 } else {
 	generate();
 	if (task === 'all' || task === 'ui') {
 		buildUI();
+		nodeScript('tools/package-addon.mjs');
 		if (task === 'all') {
 			prepareEmbed(true);
 			mkdirSync('release', { recursive: true });
-			run('go', ['build', '-trimpath', '-ldflags=-s -w -X main.Version=onyxia-1.0.0', '-o', `release/OnyxiaSim${exeSuffix}`, './sim/web']);
-			cpSync('WARMANE_ONYXIA.md', 'release/START_HERE.md');
+			run('go', ['build', '-trimpath', '-ldflags=-s -w -X main.Version=onyxia-1.1.0', '-o', `release/OnyxiaSim${exeSuffix}`, './sim/web']);
+			cpSync('WARMANE_PVE_ADDON.md', 'release/START_HERE.md');
 			cpSync('LICENSE', 'release/LICENSE');
 			if (existsSync('VALIDATION.md')) cpSync('VALIDATION.md', 'release/VALIDATION.md');
 			if (process.platform === 'win32') cpSync('tools/Start Onyxia Sim.cmd', 'release/Start Onyxia Sim.cmd');
@@ -114,6 +124,7 @@ if (task === 'test-ui') {
 	} else if (task === 'test' || task === 'test-all') {
 		prepareEmbed(false);
 		testUI();
+		testAddon();
 		run('go', ['test', '-tags=with_db', ...(task === 'test-all' ? ['./sim/...'] : ['./sim/core/...', './sim/web', './sim'])]);
 	}
 }

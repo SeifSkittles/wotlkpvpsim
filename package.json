@@ -11,10 +11,12 @@
     "scripts": {
         "build": "node tools/build.mjs",
         "build:ui": "node tools/build.mjs ui",
+        "build:addon": "node tools/build.mjs addon",
         "generate": "node tools/build.mjs generate",
         "test": "node tools/build.mjs test",
         "test:all": "node tools/build.mjs test-all",
         "test:ui": "node tools/build.mjs test-ui",
+        "test:addon": "node tools/build.mjs test-addon",
         "format": "npm run lint:fix && npm run prettier:fix",
         "lint": "npm run lint:js && npm run lint:css",
         "lint:fix": "npm run lint:js:fix && npm run lint:css:fix",

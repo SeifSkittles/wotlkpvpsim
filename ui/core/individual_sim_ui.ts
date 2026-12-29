@@ -1,4 +1,5 @@
 import { CharacterStats, StatMods } from './components/character_stats';
+import { AddonIdentity, addonRequestMatches, makeAddonResult } from './addon_bridge';
 import { ContentBlock } from './components/content_block';
 import { EmbeddedDetailedResults } from './components/detailed_results';
 import { SimHistory } from './components/detailed_results/sim_history';
@@ -253,6 +254,8 @@ export abstract class IndividualSimUI<SpecType extends Spec> extends SimUI {
 
 	private raidSimResultsManager: RaidSimResultsManager | null;
 	private simHistory: SimHistory | null = null;
+	addonCharacterIdentity: AddonIdentity | null = null;
+	private addonSimResult: SimResult | null = null;
 
 	prevEpIterations: number;
 	prevEpSimResult: StatWeightsResult | null;
@@ -514,13 +517,34 @@ export abstract class IndividualSimUI<SpecType extends Spec> extends SimUI {
 		// Snapshot before running, since settings can be changed while the sim is in progress.
 		const snapshot = this.simHistory?.takeSnapshot();
 		const result = await super.runSim(onProgress);
+		if (result) this.addonSimResult = result;
 		if (result && snapshot) {
 			this.simHistory!.addResult(snapshot, result);
 		}
 		return result;
 	}
 
+	getOnyxiaAddonResult(): ReturnType<typeof makeAddonResult> {
+		const run = this.addonSimResult;
+		if (!run || !this.addonCharacterIdentity || this.addonCharacterIdentity.name !== this.player.getName()) {
+			throw new Error('Import your character with Onyxia PvE Addon, then run Simulate before exporting a result.');
+		}
+		if (!addonRequestMatches(run.request, this.sim.getModifiedRaidProto(), this.sim.encounter.toProto(), {
+			disableHostileBatching: !this.sim.getHostileBatching(), batchPeriodMs: this.sim.getBatchPeriodMs(), batchDriftMs: this.sim.getBatchDriftMs(),
+			disableSpellQueueWindow: !this.sim.getSpellQueueWindow(), spellQueueWindowMs: this.sim.getSpellQueueWindowMs(), pingMs: this.sim.getPingMs(),
+		})) {
+			throw new Error('Settings changed since the completed simulation. Run Simulate again before exporting this result.');
+		}
+		return makeAddonResult(run.request, run.result, this.addonCharacterIdentity, this.player.getRaidIndex());
+	}
+
 	private addTopbarComponents() {
+		this.simHeader.addImportLink(
+			'Onyxia PvE Addon',
+			_parent => new Importers.IndividualOnyxiaPveAddonImporter(this.rootElem, this),
+			true,
+			IMPORT_EXPORT_ICONS.addon,
+		);
 		this.simHeader.addImportLink(
 			'JSON',
 			_parent => new Importers.IndividualJsonImporter(this.rootElem, this),
@@ -564,6 +588,19 @@ export abstract class IndividualSimUI<SpecType extends Spec> extends SimUI {
 			IMPORT_EXPORT_ICONS.warmane,
 		);
 
+		this.simHeader.addExportLink(
+			'Onyxia PvE Addon Result',
+			_parent => {
+				try {
+					const data = JSON.stringify(this.getOnyxiaAddonResult(), null, 2);
+					new Exporters.IndividualOnyxiaPveAddonExporter(this.rootElem, this, data);
+				} catch (error) {
+					alert(error instanceof Error ? error.message : String(error));
+				}
+			},
+			true,
+			IMPORT_EXPORT_ICONS.addon,
+		);
 		this.simHeader.addExportLink(
 			'Link',
 			_parent => new Exporters.IndividualLinkExporter(this.rootElem, this),

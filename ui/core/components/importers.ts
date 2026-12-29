@@ -1,5 +1,6 @@
 import { JsonObject } from '@protobuf-ts/runtime';
 import pako from 'pako';
+import { assertAddonEquipmentAvailable, parseAddonCharacter } from '../addon_bridge';
 
 import { IndividualSimUI } from '../individual_sim_ui';
 import {
@@ -205,6 +206,39 @@ export class IndividualLinkImporter {
 
 		const settingsBytes = pako.inflate(bytes);
 		return IndividualSimSettings.fromBinary(settingsBytes);
+	}
+}
+
+export class IndividualOnyxiaPveAddonImporter<SpecType extends Spec> extends Importer {
+	private readonly simUI: IndividualSimUI<SpecType>;
+	constructor(parent: HTMLElement, simUI: IndividualSimUI<SpecType>) {
+		super(parent, simUI, 'Onyxia PvE Addon Import', true, IMPORT_EXPORT_ICONS.addon);
+		this.simUI = simUI;
+		this.descriptionElem.textContent = 'In WoW 3.3.5a, run /onyxiapve and copy Export Character. Import that text here. This imports your active talents, glyphs, gear and professions, and applies the 300-second Warmane PvE boss comparison. Review raid buffs, consumables and rotation before simulating.';
+	}
+	async onImport(data: string): Promise<void> {
+		await this.simUI.sim.waitForInit();
+		const imported = parseAddonCharacter(data, id => this.simUI.sim.db.glyphSpellToItemId(id));
+		if (imported.charClass !== this.simUI.player.getClass()) {
+			throw new Error(`Wrong class: open the ${classNames.get(imported.charClass)} simulator before importing. Current settings were kept.`);
+		}
+		await Database.loadLeftoversIfNecessary(imported.equipment);
+		const gear = this.simUI.sim.db.lookupEquipmentSpec(imported.equipment);
+		assertAddonEquipmentAvailable(imported.equipment, gear.asSpec());
+		const eventID = TypedEvent.nextEventID();
+		TypedEvent.freezeAllAndDo(() => {
+			this.simUI.player.setName(eventID, imported.identity.name);
+			this.simUI.player.setRace(eventID, imported.race);
+			this.simUI.player.setGear(eventID, gear);
+			this.simUI.player.setTalentsString(eventID, imported.talentsString);
+			this.simUI.player.setGlyphs(eventID, imported.glyphs);
+			this.simUI.player.setProfessions(eventID, imported.professions);
+			this.simUI.player.setInFrontOfTarget(eventID, false);
+			this.simUI.sim.encounter.applyWarmanePvePreset(eventID);
+			this.simUI.addonCharacterIdentity = imported.identity;
+		});
+		this.close();
+		alert(`Imported ${imported.identity.name} (${imported.identity.realm}) for PvE. Buffs, consumables and rotation were preserved; review them before running.${imported.warnings.length ? '\n\n' + imported.warnings.join('\n') : ''}`);
 	}
 }
 

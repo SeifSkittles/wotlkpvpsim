@@ -1,14 +1,18 @@
-# Warmane Onyxia edition — WotLK 3.3.5a
+# Onyxia PvE — Warmane WotLK 3.3.5a
 
-This edition improves the supplied WoWSims backport for damage comparisons against a player opponent on Warmane Onyxia. See [WARMANE_ONYXIA.md](WARMANE_ONYXIA.md) for the changes, verification, sources and remaining limits.
+**Original simulator/backport: [Poli93](https://github.com/Poli93/wotlkpvpsim). Original framework: [WoWSims team](https://github.com/wowsims/wotlk).** This fork adds the Warmane PvE addon workflow and retains the original MIT license and copyright. It does not claim authorship or official endorsement of the original engine.
 
-**Windows package:** extract the whole ZIP, double-click `Start Onyxia Sim.cmd`, choose your class, then select **Onyxia PvP · 3.3.5a** in the encounter controls. Keep the simulator window open while using the browser. Edit the example opponent's health, armor and resilience, and review your talents, buffs and rotation for PvP. Import your character through **Import → Warmane Armory**, or **Warmane Armory (Paste HTML)** if the Armory cannot be reached.
+**Downloads for friends:** [Windows simulator + addon](https://github.com/SeifSkittles/wotlkpvpsim/releases/latest/download/OnyxiaPvE-Windows.zip) · [Addon only](https://github.com/SeifSkittles/wotlkpvpsim/releases/latest/download/OnyxiaPvE-1.1.0.zip). Extract the Windows ZIP, run `Start Onyxia Sim.cmd`, then `Install Onyxia Addon.cmd` and select your WoW folder. Restart WoW and type `/opve`. These assets are produced by this fork's **Onyxia PvE downloads** workflow after its tests and build pass.
 
-**Build from source:** install Node 20+ and Go 1.23.4+, then run `npm ci` followed by `npm run build`. This works on Windows without Make or a Linux VM. It generates both protobuf bindings, checks TypeScript, builds all class pages and WebAssembly, and creates `release/OnyxiaSim.exe` on Windows (`release/OnyxiaSim` elsewhere). The protobuf compiler and Go plugin versions are pinned. The first build needs internet access to download them.
+**Native addon:** download `OnyxiaPvE-1.1.0.zip` from the web app or build it with `npm run build:addon`. Extract the `OnyxiaPvE` folder into your original 3.3.5a client's `Interface/AddOns/` folder and type `/opve`. It captures your active character profile, checks PvE stats, tracks observed NPC damage and displays results copied back from the web simulator. The original Go/WebAssembly engine stays in the web app; it cannot execute inside WoW. See [installation and workflow](WARMANE_PVE_ADDON.md).
 
-**Verify:** `npm test` runs the new frontend/worker regressions plus the Go core, web and integration packages. `npm run test:all` also runs every existing class/item regression suite; `npm run type-check` checks the frontend after `npm run generate`. Existing regression reference files are retained unchanged.
+**PvE workflow:** in game `/opve export` → web **Import > Onyxia PvE Addon** → review buffs/consumables/rotation → Simulate → **Export > Onyxia PvE Addon Result** → in game `/opve import`. The explicit **Warmane PvE · 3.3.5a** encounter preset uses a 300-second level 83 raid boss. Existing saved custom encounters are preserved until you choose a preset or import an addon profile.
 
-This is a configurable damage simulator. It does not predict arena win rates or simulate an opponent's movement, line of sight, crowd control or tactical decisions. Warmane's private server implementation has not been validated against fresh combat logs in this edition.
+**Build:** Node 20+ and Go 1.23.4+, then `npm ci` and `npm run build`. This checks TypeScript, builds all class pages and WebAssembly, packages the native Lua addon, and creates `release/OnyxiaSim.exe` on Windows (`release/OnyxiaSim` elsewhere). `npm run build:addon` packages just the addon and does not require Go or Node dependencies.
+
+**Verify:** `npm test` runs frontend/bridge tests, Lua 5.1 addon tests and the Go core/web/integration suites. `npm run test:addon` runs the addon checks alone. `npm run test:all` also runs every existing class/item suite. Regression references are retained unchanged. See [validation](VALIDATION.md).
+
+Warmane mechanics require validation against live combat logs. Automated tests and stat caps do not establish an item's DPS value or the accuracy of every server implementation. The prior opt-in PvP controls remain available; their documentation is in [WARMANE_ONYXIA.md](WARMANE_ONYXIA.md).
 
 Original project documentation follows. Historical upstream build/download instructions below refer to the original project; use the commands above for this edition.
 

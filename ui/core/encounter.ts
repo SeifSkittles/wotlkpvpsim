@@ -223,6 +223,34 @@ export class Encounter {
 		}));
 	}
 
+	// An explicit raid DPS comparison. Applying it never carries over the PvP
+	// health limit, resilience, avoidance flags, or an encounter's scripted inputs.
+	applyWarmanePvePreset(eventID: EventID) {
+		TypedEvent.freezeAllAndDo(() => {
+			this.settingsBeforeTimedPreset = null;
+			this.setDuration(eventID, 300);
+			this.setDurationVariation(eventID, 0);
+			this.setExecuteProportion20(eventID, 0.2);
+			this.setExecuteProportion25(eventID, 0.25);
+			this.setExecuteProportion35(eventID, 0.35);
+			this.setUseHealth(eventID, false);
+			this.targets = [Encounter.warmanePveTargetProto()];
+			this.targetsChangeEmitter.emit(eventID);
+		});
+	}
+
+	static warmanePveTargetProto(): TargetProto {
+		return TargetProto.create({
+			name: 'Warmane PvE raid boss (comparison)',
+			level: 83,
+			mobType: MobType.MobTypeGiant,
+			pvpMode: false,
+			tankIndex: -1,
+			spellSchool: SpellSchool.SpellSchoolPhysical,
+			stats: Stats.fromMap({ [Stat.StatArmor]: 10643, [Stat.StatBlockValue]: 76 }).asArray(),
+		});
+	}
+
 	// An explicit starting point for comparing gear against a player. These stats
 	// are editable examples, not a claim about every Onyxia opponent's gear.
 	applyOnyxiaPvpPreset(eventID: EventID) {

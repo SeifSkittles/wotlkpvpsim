@@ -26,6 +26,7 @@ export class EncounterPicker extends Component {
 		super(parent, 'encounter-picker-root');
 
 		addEncounterFieldPickers(this.rootElem, modEncounter, config.showExecuteProportion);
+		addWarmanePvePreset(this.rootElem, modEncounter, simUI);
 		addOnyxiaPvpPickers(this.rootElem, modEncounter);
 
 		// Need to wait so that the encounter and target presets will be loaded.
@@ -602,6 +603,24 @@ class TargetInputPicker extends Input<Encounter, TargetInput> {
 			});
 		}
 	}
+}
+
+function addWarmanePvePreset(rootElem: HTMLElement, encounter: Encounter, simUI: SimUI) {
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.classList.add('btn', 'btn-outline-primary', 'mb-2', 'warmane-pve-preset');
+	button.textContent = 'Warmane PvE · 3.3.5a';
+	button.title = 'Apply a stationary level 83 raid DPS target: 10,643 armor, no resilience and 300 seconds. Buffs and consumables stay unchanged.';
+	button.addEventListener('click', () => {
+		const eventID = TypedEvent.nextEventID();
+		TypedEvent.freezeAllAndDo(() => {
+			encounter.applyWarmanePvePreset(eventID);
+			if (simUI.isIndividualSim()) {
+				(simUI as IndividualSimUI<any>).player.setInFrontOfTarget(eventID, false);
+			}
+		});
+	});
+	rootElem.appendChild(button);
 }
 
 function addOnyxiaPvpPickers(rootElem: HTMLElement, encounter: Encounter) {

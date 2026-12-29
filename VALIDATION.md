@@ -27,3 +27,13 @@ The legacy class/item snapshot files are retained unchanged. The exhaustive all-
 The static website's external CORS worker source is tested locally but has not been deployed. The native app uses the tested local proxy. Live Warmane Armory availability and anti-bot responses can still prevent automatic imports; the pasted-HTML fallback is included.
 
 No live Onyxia combat-log calibration or complete arena/matchup validation was performed. Opponent stats are editable examples; game-specific modeling limits are documented in `WARMANE_ONYXIA.md`.
+# PvE addon edition 1.1.0 — 29 December 2026
+
+- `npm test`: passed 17 frontend/Armory/bridge regressions, Lua 5.1 addon tests, Go core/stats/web/integration suites.
+- `npm run test:addon`: passed actual Lua manifest loading, copy/paste UI workflow, profile capture, JSON bounds/Unicode, original combat-log layout, pet/overkill/PvP filtering, result validation/history and installation ZIP checks. GopherLua v1.1.1 is pinned in the separate addon test module.
+- `npm run build`: passed TypeScript and production class-page/WASM/native builds. Addon ZIPs contain one top-level folder and the original license/credits. `npm run type-check` was also rerun after final bridge changes.
+- Windows friend package includes the simulator, launcher, optional folder-picker addon installer, addon source, license and a short installation guide. The installer preserves WTF settings and backs up an existing addon folder.
+- A native server smoke check verifies the home page, class page, packaged addon route and simulated PvE response. The public release workflow repeats tests/build before publishing downloads.
+- Live Warmane client/gameplay validation has **not** been performed. Mocked Lua 5.1 tests validate legacy API use; they do not prove every UI behavior or server mechanic in a live client. The full Go/WASM simulation engine runs in the companion, not in WoW.
+
+---
