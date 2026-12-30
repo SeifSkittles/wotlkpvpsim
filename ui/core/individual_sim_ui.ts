@@ -1,5 +1,7 @@
 import { CharacterStats, StatMods } from './components/character_stats';
-import { AddonIdentity, addonRequestMatches, makeAddonResult } from './addon_bridge';
+import { AddonIdentity, AddonAdviceResult, ParsedAddonCharacter, addonRequestMatches, makeAddonResult } from './addon_bridge';
+import { addAddonAdvisorAction, AddonAdviceModal } from './components/addon_advisor_action';
+import { addonAdviceSettingsMatch } from './addon_advisor_runner';
 import { ContentBlock } from './components/content_block';
 import { EmbeddedDetailedResults } from './components/detailed_results';
 import { SimHistory } from './components/detailed_results/sim_history';
@@ -24,7 +26,7 @@ import * as Tooltips from './constants/tooltips';
 import { simLaunchStatuses } from './launched_sims';
 import { Player, PlayerConfig, registerSpecConfig as registerPlayerConfig } from './player';
 import { PresetGear, PresetRotation } from './preset_utils';
-import { StatWeightsResult } from './proto/api';
+import { RaidSimRequest, StatWeightsResult } from './proto/api';
 import {
 	Consumes,
 	Debuffs,
@@ -255,6 +257,8 @@ export abstract class IndividualSimUI<SpecType extends Spec> extends SimUI {
 	private raidSimResultsManager: RaidSimResultsManager | null;
 	private simHistory: SimHistory | null = null;
 	addonCharacterIdentity: AddonIdentity | null = null;
+	addonCharacterProfile: ParsedAddonCharacter | null = null;
+	addonAdvice: { request: RaidSimRequest; payload: AddonAdviceResult } | null = null;
 	private addonSimResult: SimResult | null = null;
 
 	prevEpIterations: number;
@@ -457,6 +461,7 @@ export abstract class IndividualSimUI<SpecType extends Spec> extends SimUI {
 
 	private addSidebarComponents() {
 		this.raidSimResultsManager = addRaidSimAction(this);
+		addAddonAdvisorAction(this);
 		addStatWeightsAction(
 			this,
 			this.individualConfig.epStats,
@@ -539,6 +544,13 @@ export abstract class IndividualSimUI<SpecType extends Spec> extends SimUI {
 	}
 
 	private addTopbarComponents() {
+		this.simHeader.addExportLink('Onyxia PvE Addon Advice', _parent => {
+			if (!this.addonAdvice || !addonAdviceSettingsMatch(this.sim, this.addonAdvice.request)) {
+				alert('Import your character, review raid settings, then run Addon Gear Advice before exporting advice.');
+				return;
+			}
+			new AddonAdviceModal(this, this.addonAdvice.payload);
+		}, true, IMPORT_EXPORT_ICONS.addon);
 		this.simHeader.addImportLink(
 			'Onyxia PvE Addon',
 			_parent => new Importers.IndividualOnyxiaPveAddonImporter(this.rootElem, this),

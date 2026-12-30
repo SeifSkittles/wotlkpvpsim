@@ -187,3 +187,76 @@ function P.ProfileEquipmentMatches(profile, equipment)
     for _, slot in ipairs(slots) do if not expected[slot] or not found[slot] then return false end end
     return true
 end
+
+-- A portable build signature, not a hash: arrays have an identical order in
+-- Lua and the web bridge. Export time, localized names and talent-group number
+-- are intentionally excluded; ranks, glyphs and profession skill are included.
+function P.ProfileKey(profile)
+    local function build()
+        local function num(value, low, high)
+            assert(type(value) == "number" and value == value and value >= low and value <= high and value == math.floor(value), "Invalid build number")
+            return value
+        end
+        local function str(value)
+            assert(type(value) == "string" and #value > 0 and #value <= 100, "Invalid build identity")
+            return value
+        end
+        local function array(value, maximum)
+            assert(type(value) == "table" and #value <= maximum, "Invalid build array")
+            local count = 0
+            for k in pairs(value) do num(k, 1, maximum); count = count + 1 end
+            assert(count == #value, "Sparse build array")
+            return value
+        end
+        local c = profile.character
+        local equipment, bySlot = P.JSONArray(), {}
+        for _, item in ipairs(array(profile.equipment, 17)) do
+            local slot = num(item.slot, 1, 18)
+            assert(slot ~= 4 and not bySlot[slot], "Duplicate build slot")
+            bySlot[slot] = item
+        end
+        for _, slot in ipairs({1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18}) do
+            local item = assert(bySlot[slot], "Missing build slot")
+            local row = P.JSONArray({slot, num(item.id, 0, 10000000), num(item.enchant or 0, 0, 10000000)})
+            local gems = array(item.gems or {}, 4)
+            for i = 1, 4 do row[#row + 1] = num(gems[i] or 0, 0, 10000000) end
+            equipment[#equipment + 1] = row
+        end
+        local trees = P.JSONArray()
+        assert(#array(profile.talents.trees, 3) == 3, "Incomplete talents")
+        for _, tree in ipairs(profile.talents.trees) do
+            local rows, positions = P.JSONArray(), {}
+            for _, talent in ipairs(array(tree.talents, 40)) do
+                local tier, column = num(talent.tier, 1, 11), num(talent.column, 1, 4)
+                local key = tier .. ":" .. column
+                assert(not positions[key], "Duplicate talent position")
+                positions[key] = true
+                rows[#rows + 1] = P.JSONArray({tier, column, num(talent.rank, 0, 5)})
+            end
+            assert(#rows > 0, "Incomplete talent tree")
+            table.sort(rows, function(a, b) return a[1] < b[1] or a[1] == b[1] and a[2] < b[2] end)
+            trees[#trees + 1] = rows
+        end
+        local glyphs, glyphSlots = P.JSONArray(), {}
+        for _, glyph in ipairs(array(profile.glyphs, 6)) do
+            local socket = num(glyph.socket, 1, 6)
+            assert(not glyphSlots[socket], "Duplicate glyph socket")
+            glyphSlots[socket] = true
+            glyphs[#glyphs + 1] = P.JSONArray({socket, num(glyph.type, 1, 2), num(glyph.spellId, 0, 10000000)})
+        end
+        table.sort(glyphs, function(a, b) return a[1] < b[1] end)
+        local professionRows, professionIDs = P.JSONArray(), {}
+        for _, profession in ipairs(array(profile.professions, 2)) do
+            local id = num(profession.id, 1, 10000000)
+            assert(not professionIDs[id], "Duplicate profession")
+            professionIDs[id] = true
+            professionRows[#professionRows + 1] = P.JSONArray({id, num(profession.rank, 0, 450), num(profession.maxRank, 0, 450)})
+        end
+        table.sort(professionRows, function(a, b) return a[1] < b[1] end)
+        return P.JSONEncode(P.JSONArray({"opve-build-v1", str(c.name), str(c.realm), str(c.class), str(c.race),
+            num(c.level, 1, 80), equipment, trees, glyphs, professionRows}))
+    end
+    local ok, key, err = pcall(build)
+    if ok then return key, err end
+    return nil, "The current build could not be verified. Export again after opening Talents, Glyphs and Skills."
+end

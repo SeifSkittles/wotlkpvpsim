@@ -45,6 +45,130 @@ local function finite(n, minimum, maximum)
     return type(n) == "number" and n == n and n >= minimum and n <= maximum
 end
 
+local function array(value, maximum)
+    if type(value) ~= "table" or #value > maximum then return false end
+    local count = 0
+    for k in pairs(value) do
+        if not finite(k, 1, maximum) or k ~= math.floor(k) then return false end
+        count = count + 1
+    end
+    return count == #value
+end
+
+local function integer(n, minimum, maximum)
+    return finite(n, minimum, maximum) and n == math.floor(n)
+end
+
+local function validateEquipment(value)
+    if not array(value, 17) or #value ~= 17 then return nil end
+    local clean, slots = P.JSONArray(), {}
+    for _, item in ipairs(value) do
+        if type(item) ~= "table" or not integer(item.slot, 1, 18) or item.slot == 4 or slots[item.slot]
+            or not integer(item.id, 0, 10000000) or not integer(item.enchant, 0, 10000000)
+            or not array(item.gems, 4) then return nil end
+        slots[item.slot] = true
+        local gems = P.JSONArray()
+        for i, gem in ipairs(item.gems) do
+            if not integer(gem, 0, 10000000) then return nil end
+            gems[i] = gem
+        end
+        clean[#clean + 1] = {slot = item.slot, id = item.id, enchant = item.enchant, gems = gems}
+    end
+    return clean
+end
+
+local function strings(value, maximum)
+    if not array(value, maximum) then return nil end
+    local clean = P.JSONArray()
+    for i, s in ipairs(value) do
+        if type(s) ~= "string" or #s > 1000 then return nil end
+        clean[i] = s
+    end
+    return clean
+end
+
+-- Decode the portable key as data, then rebuild it to require one unambiguous
+-- canonical representation. The signature must describe the baseline gear.
+local function keyProfile(raw)
+    if type(raw) ~= "string" or #raw > 16384 then return nil end
+    local rows = P.JSONDecode(raw)
+    if not array(rows, 10) or #rows ~= 10 or rows[1] ~= "opve-build-v1"
+        or not array(rows[7], 17) or not array(rows[8], 3)
+        or not array(rows[9], 6) or not array(rows[10], 2) then return nil end
+    local p = {character = {name = rows[2], realm = rows[3], class = rows[4], race = rows[5], level = rows[6]},
+        equipment = {}, talents = {trees = {}}, glyphs = {}, professions = {}}
+    for _, row in ipairs(rows[7]) do
+        if not array(row, 7) or #row ~= 7 then return nil end
+        p.equipment[#p.equipment + 1] = {slot = row[1], id = row[2], enchant = row[3], gems = {row[4], row[5], row[6], row[7]}}
+    end
+    for _, tree in ipairs(rows[8]) do
+        if not array(tree, 40) then return nil end
+        local talents = {}
+        for _, row in ipairs(tree) do
+            if not array(row, 3) or #row ~= 3 then return nil end
+            talents[#talents + 1] = {tier = row[1], column = row[2], rank = row[3]}
+        end
+        p.talents.trees[#p.talents.trees + 1] = {talents = talents}
+    end
+    for _, row in ipairs(rows[9]) do
+        if not array(row, 3) or #row ~= 3 then return nil end
+        p.glyphs[#p.glyphs + 1] = {socket = row[1], type = row[2], spellId = row[3]}
+    end
+    for _, row in ipairs(rows[10]) do
+        if not array(row, 3) or #row ~= 3 then return nil end
+        p.professions[#p.professions + 1] = {id = row[1], rank = row[2], maxRank = row[3]}
+    end
+    if P.ProfileKey(p) ~= raw then return nil end
+    return p
+end
+
+local function validateAdvice(advice, equipment, character, baseline)
+    if type(advice) ~= "table" or advice.version ~= 1 or advice.scope ~= "gems"
+        or not array(advice.comparisons, 8) or baseline.dps <= 0 or baseline.iterations < 1000 then return nil end
+    local sourceProfile = keyProfile(advice.profileKey)
+    if not sourceProfile or sourceProfile.character.name ~= character.name or sourceProfile.character.class ~= character.class
+        or sourceProfile.character.realm ~= character.realm or not P.ProfileEquipmentMatches(sourceProfile, equipment) then return nil end
+    local assumptions = strings(advice.assumptions, 20)
+    if not assumptions then return nil end
+    local comparisons, labels = P.JSONArray(), {}
+    for _, comparison in ipairs(advice.comparisons) do
+        if type(comparison) ~= "table" or type(comparison.label) ~= "string" or #comparison.label < 1 or #comparison.label > 200
+            or labels[comparison.label] or not finite(comparison.dps, 0, 1000000000) or not finite(comparison.stdev, 0, 1000000000)
+            or not integer(comparison.iterations, 1000, 10000000) or comparison.iterations ~= baseline.iterations then return nil end
+        labels[comparison.label] = true
+        local candidate = validateEquipment(comparison.equipment)
+        if not candidate then return nil end
+        local changed, bySlot = false, {}
+        for _, item in ipairs(equipment) do bySlot[item.slot] = item end
+        for _, item in ipairs(candidate) do
+            local old = bySlot[item.slot]
+            if old.id ~= item.id or old.enchant ~= item.enchant then return nil end
+            for socket = 1, 4 do
+                if (old.gems[socket] or 0) ~= (item.gems[socket] or 0) then changed = true end
+            end
+        end
+        if not changed then return nil end
+        comparisons[#comparisons + 1] = {label = comparison.label, dps = comparison.dps, stdev = comparison.stdev,
+            iterations = comparison.iterations, equipment = candidate}
+    end
+    table.sort(comparisons, function(a, b) return a.dps > b.dps end)
+    return {version = 1, scope = "gems", profileKey = advice.profileKey, assumptions = assumptions, comparisons = comparisons}
+end
+
+function P.AdviceMatches(record, profile)
+    return type(record) == "table" and type(record.advice) == "table"
+        and type(record.advice.profileKey) == "string"
+        and type(profile) == "table" and P.ProfileKey(profile) == record.advice.profileKey
+        and P.ProfileEquipmentMatches(profile, record.equipment) or false
+end
+
+function P.AdviceComparison(baseline, candidate)
+    local delta = candidate.dps - baseline.dps
+    local margin = 1.96 * math.sqrt(baseline.stdev ^ 2 / baseline.iterations + candidate.stdev ^ 2 / candidate.iterations)
+    return delta, baseline.dps > 0 and 100 * delta / baseline.dps or 0, margin,
+        delta > margin and "Possible improvement" or delta < -margin and "Likely lower DPS" or "Inconclusive"
+end
+
 function P.ValidateResult(value, profile)
     if type(value) ~= "table" or value.format ~= "onyxia-pve-result" or value.version ~= 1 then
         return nil, "Use Export > Onyxia PvE Addon Result in the simulator. Unsupported format/version."
@@ -60,35 +184,20 @@ function P.ValidateResult(value, profile)
         or r.targetLevel ~= math.floor(r.targetLevel) or r.targets ~= math.floor(r.targets) then
         return nil, "Invalid or missing simulation metrics. Export a completed PvE simulation."
     end
-    local slots, count = {}, 0
-    for key, item in pairs(value.equipment) do
-        if type(key) ~= "number" or key < 1 or key ~= math.floor(key) or type(item) ~= "table"
-            or not finite(item.slot, 1, 18) or item.slot == 4 or item.slot ~= math.floor(item.slot) or slots[item.slot]
-            or not finite(item.id, 0, 10000000) or item.id ~= math.floor(item.id)
-            or not finite(item.enchant, 0, 10000000) or item.enchant ~= math.floor(item.enchant) or type(item.gems) ~= "table" then
-            return nil, "Invalid or duplicate equipment slots in this result."
-        end
-        slots[item.slot] = true
-        count = count + 1
-        local gemCount = 0
-        for gk, gem in pairs(item.gems) do
-            if type(gk) ~= "number" or gk ~= math.floor(gk) or gk < 1 or gk > 4 or not finite(gem, 0, 10000000) or gem ~= math.floor(gem) then
-                return nil, "Invalid gem data in this result."
-            end
-            gemCount = gemCount + 1
-        end
-        if gemCount ~= #item.gems then return nil, "Sparse gem data in this result." end
-    end
-    if count ~= 17 or #value.equipment ~= 17 then return nil, "A full 17-slot equipment snapshot is required." end
-    if value.notes ~= nil then
-        if type(value.notes) ~= "table" or #value.notes > 20 then return nil, "Invalid result notes." end
-        for _, note in pairs(value.notes) do if type(note) ~= "string" or #note > 1000 then return nil, "Invalid result note." end end
+    local equipment = validateEquipment(value.equipment)
+    if not equipment then return nil, "Invalid equipment or gems. A complete 17-slot snapshot is required." end
+    local notes = strings(value.notes or {}, 20)
+    if not notes then return nil, "Invalid result notes." end
+    local advice
+    if value.advice ~= nil then
+        advice = validateAdvice(value.advice, equipment, c, r)
+        if not advice then return nil, "Invalid gem advice or build signature. Export a completed Gear Advice comparison again." end
     end
     -- Store only the defined schema; never save executable strings or arbitrary payloads.
     local clean = { format = value.format, version = 1,
         character = { name = c.name, realm = c.realm, class = c.class },
         result = { dps = r.dps, stdev = r.stdev, iterations = r.iterations, duration = r.duration,
             targetLevel = r.targetLevel, targetArmor = r.targetArmor, targets = r.targets },
-        equipment = value.equipment, notes = value.notes or P.JSONArray({}), importedAt = time(), exportedAt = value.exportedAt }
+        equipment = equipment, notes = notes, advice = advice, importedAt = time(), exportedAt = value.exportedAt }
     return clean
 end

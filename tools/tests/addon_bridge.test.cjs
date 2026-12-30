@@ -142,3 +142,28 @@ test('result export refuses incomplete or PvP runs and detects settings changed 
 	request.encounter.targets[0].pvpMode = true;
 	assert.throws(() => api.makeAddonResult(request, result, parsed.identity, 0), /PvE/);
 });
+
+test('portable build keys are stable across API order and invalidate every captured build component', () => {
+	const p = profile(), key = parse(p).profileKey;
+	const reordered = structuredClone(p);
+	reordered.equipment.reverse(); reordered.professions.reverse(); reordered.glyphs.reverse();
+	reordered.talents.trees.forEach(t => t.talents.reverse());
+	assert.equal(parse(reordered).profileKey, key);
+	assert.equal(key, api.addonProfileKey(p));
+	for (const mutate of [p => p.character.race = 'Troll', p => p.equipment[0].gems[1] = 40112,
+		p => p.talents.trees[0].talents[0].rank++, p => p.glyphs[0].spellId++, p => p.professions[0].rank++]) {
+		const changed = structuredClone(p); mutate(changed); assert.notEqual(api.addonProfileKey(changed), key);
+	}
+	const fixture = JSON.parse(require('node:fs').readFileSync(path.join(root, 'addon/tests/fixtures/rogue-profile.json'), 'utf8'));
+	assert.equal(api.addonProfileKey(fixture), require('node:fs').readFileSync(path.join(root, 'addon/tests/fixtures/rogue-profile-key.txt'), 'utf8').trim());
+});
+
+test('build matching binds full imported gear, race, glyphs, talents and eligible profession bonuses', () => {
+	const imported = parse(profile());
+	const player = api.Player.create({ name: imported.identity.name, class: imported.charClass, race: imported.race,
+		equipment: imported.equipment, talentsString: imported.talentsString, glyphs: imported.glyphs, profession1: imported.professions[0] });
+	assert.equal(api.addonBuildMatches(imported, player), true);
+	for (const mutate of [p => p.race++, p => p.glyphs.major1++, p => p.talentsString += '1', p => p.profession2 = api.Profession.Jewelcrafting, p => p.equipment.items[0].gems[0]++]) {
+		const changed = api.Player.clone(player); mutate(changed); assert.equal(api.addonBuildMatches(imported, changed), false);
+	}
+});

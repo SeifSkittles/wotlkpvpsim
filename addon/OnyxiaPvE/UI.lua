@@ -69,11 +69,62 @@ local function combatText()
     return table.concat(lines, "\n")
 end
 
+local slotNames = {[1] = "Head", [2] = "Neck", [3] = "Shoulders", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+    [9] = "Wrists", [10] = "Hands", [11] = "Ring 1", [12] = "Ring 2", [13] = "Trinket 1", [14] = "Trinket 2",
+    [15] = "Back", [16] = "Main hand", [17] = "Off hand", [18] = "Ranged"}
+local function gemName(id)
+    if not id or id == 0 then return "Empty" end
+    local name = GetItemInfo and GetItemInfo(id)
+    return name and (safe(name) .. " (#" .. id .. ")") or ("Gem #" .. id)
+end
+
+local function appendAdvice(lines, record, profile)
+    local advice, base = record.advice, record.result
+    local current = P.AdviceMatches(record, profile)
+    lines[#lines + 1] = gold .. "Latest simulated gem advice|r"
+    lines[#lines + 1] = current and "CURRENT: equipment, talents, glyphs, race and profession skill match."
+        or "STALE / UNVERIFIED: your build changed or could not be captured. Export and run Gear Advice again before changing gems."
+    lines[#lines + 1] = string.format("Current-gear baseline: %.1f DPS / %d iterations / %.0fs / %d targets", base.dps, base.iterations, base.duration, base.targets)
+    lines[#lines + 1] = string.format("Target: level %d / armor %.0f. All comparisons use the same web simulation conditions.", base.targetLevel, base.targetArmor)
+    lines[#lines + 1] = "These are tested gem strategies, not an exhaustive gear or rotation optimizer."
+    local baselineBySlot = {}
+    for _, item in ipairs(record.equipment) do baselineBySlot[item.slot] = item end
+    if #advice.comparisons == 0 then lines[#lines + 1] = "No alternative gem strategies were eligible for this gear." end
+    for i, comparison in ipairs(advice.comparisons) do
+        local delta, percent, margin, verdict = P.AdviceComparison(base, comparison)
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = white .. "#" .. i .. " " .. safe(comparison.label) .. "|r"
+        lines[#lines + 1] = string.format("%.1f DPS / %+.1f (%+.2f%%) vs current / approx. 95%% margin +/- %.1f DPS", comparison.dps, delta, percent, margin)
+        lines[#lines + 1] = current and verdict or ("Historical comparison: " .. verdict)
+        for _, item in ipairs(comparison.equipment) do
+            local old = baselineBySlot[item.slot]
+            for socket = 1, 4 do
+                local before, after = old.gems[socket] or 0, item.gems[socket] or 0
+                if before ~= after then
+                    lines[#lines + 1] = "  " .. (slotNames[item.slot] or ("Slot " .. item.slot)) .. " / socket " .. socket .. ": " .. gemName(before) .. " -> " .. gemName(after)
+                end
+            end
+        end
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = muted .. "Inconclusive means the apparent difference fits simulation noise. Margins are approximate, unadjusted for testing several candidates; recheck the best set with more iterations before spending gold.|r"
+    for _, note in ipairs(advice.assumptions) do lines[#lines + 1] = muted .. safe(note) .. "|r" end
+    lines[#lines + 1] = ""
+end
+
 local function resultsText()
-    local lines = { gold .. "Saved web simulations|r", "" }
+    local lines = { gold .. "Gear advice & saved simulations|r", "" }
     local results = P.saved.results
-    if #results == 0 then return table.concat(lines, "\n") .. "No results imported.\n\n1. Export your character below.\n2. In the web sim, choose Import > Onyxia PvE Addon.\n3. Set raid buffs and run Simulate.\n4. Export > Onyxia PvE Addon Result.\n5. Paste it with Import Result below.\n\nThe addon cannot run the Go/WebAssembly engine inside WoW." end
+    if #results == 0 then return table.concat(lines, "\n") .. "No results imported.\n\n1. Export your character below.\n2. In the web sim, choose Import > Onyxia PvE Addon.\n3. Review raid buffs, rotation and encounter, then open Gear Advice and run comparisons.\n4. Copy the completed advice result back with Import Result below.\n\nGear Advice runs the full simulator in the companion app and returns exact gem changes. The addon cannot execute the Go/WebAssembly engine or make web requests inside WoW. Transfers use copy/paste." end
     local profile = P.CaptureProfile()
+    local latestAdvice
+    for _, record in ipairs(results) do if record.advice then latestAdvice = record; break end end
+    if latestAdvice then appendAdvice(lines, latestAdvice, profile)
+    else
+        lines[#lines + 1] = "No gem advice imported. Export this character, then run Gear Advice in the companion simulator and paste its completed result here."
+        lines[#lines + 1] = ""
+    end
+    lines[#lines + 1] = gold .. "Saved web simulations|r"
     for i, record in ipairs(results) do
         local r = record.result
         local matches = profile and P.ProfileEquipmentMatches(profile, record.equipment)
@@ -168,7 +219,7 @@ function P.ShowProfileExport()
 end
 
 function P.ShowResultImport()
-    showTransfer("Import simulation result", "Paste Export > Onyxia PvE Addon Result from a completed web run. Saved locally for this character.", "", "Save result", function(raw)
+    showTransfer("Import advice / result", "Paste Copy Advice JSON or Export > Onyxia PvE Addon Result from a completed web run. Saved for this character.", "", "Save result", function(raw)
         local value, err = P.JSONDecode(raw)
         if not value then P.transfer.status:SetText(safe(err)); return end
         local profile, captureError = P.CaptureProfile()
@@ -181,7 +232,8 @@ function P.ShowResultImport()
         P.tab = 3
         P.window:Show()
         P.RefreshUI()
-        P.Print("Simulation result saved. Different equipment is shown as a comparison set.")
+        P.Print(clean.advice and "Gear advice saved. /opve advice shows gem changes and checks whether your build still matches."
+            or "Simulation result saved. Different equipment is shown as a comparison set.")
     end)
 end
 
@@ -210,7 +262,7 @@ function P.CreateUI()
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -4, -4)
     P.tab = 1
-    for i, label in ipairs({ "Character", "Combat", "Sim Results", "Credits" }) do
+    for i, label in ipairs({ "Character", "Combat", "Advice / Sims", "Credits" }) do
         local index = i
         button(f, label, 145, 18 + (i - 1) * 153, -69, function()
             P.tab = index

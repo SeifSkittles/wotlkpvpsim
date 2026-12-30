@@ -1,6 +1,6 @@
 -- Original simulator: Poli93/wotlkpvpsim, based on the WoWSims team's MIT project.
 -- Native addon integration for Warmane Wrath 3.3.5a. See LICENSE and CREDITS.md.
-OnyxiaPvE = { VERSION = "1.1.0", MAX_RESULTS = 10 }
+OnyxiaPvE = { VERSION = "1.2.0", MAX_RESULTS = 10 }
 local P = OnyxiaPvE
 
 function P.Print(message)
@@ -65,6 +65,12 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 events:RegisterEvent("PLAYER_TALENT_UPDATE")
+events:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+events:RegisterEvent("GLYPH_ADDED")
+events:RegisterEvent("GLYPH_REMOVED")
+events:RegisterEvent("GLYPH_UPDATED")
+events:RegisterEvent("SKILL_LINES_CHANGED")
+events:RegisterEvent("UNIT_LEVEL")
 events:RegisterEvent("UNIT_PET")
 events:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
@@ -96,11 +102,15 @@ SlashCmdList.ONYXIAPVE = function(command)
         P.ShowProfileExport()
     elseif command == "import" then
         P.ShowResultImport()
+    elseif command == "advice" then
+        P.tab = 3
+        P.window:Show()
+        P.RefreshUI()
     elseif command == "reset" then
         P.ResetCombat()
         P.Print("Combat segment cleared.")
     elseif command == "help" then
-        P.Print("/opve opens the panel; /opve export copies your profile; /opve import saves a web result; /opve reset clears the damage segment.")
+        P.Print("/opve opens the panel; /opve advice shows gear advice; /opve export copies your profile; /opve import saves web results/advice; /opve reset clears the damage segment.")
     else
         if P.window:IsShown() then P.window:Hide() else P.window:Show() end
     end

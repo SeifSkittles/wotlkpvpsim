@@ -114,7 +114,7 @@ if (task === 'addon') {
 		if (task === 'all') {
 			prepareEmbed(true);
 			mkdirSync('release', { recursive: true });
-			run('go', ['build', '-trimpath', '-ldflags=-s -w -X main.Version=onyxia-1.1.0', '-o', `release/OnyxiaSim${exeSuffix}`, './sim/web']);
+			run('go', ['build', '-trimpath', '-ldflags=-s -w -X main.Version=onyxia-1.2.0', '-o', `release/OnyxiaSim${exeSuffix}`, './sim/web']);
 			cpSync('WARMANE_PVE_ADDON.md', 'release/START_HERE.md');
 			cpSync('LICENSE', 'release/LICENSE');
 			if (existsSync('VALIDATION.md')) cpSync('VALIDATION.md', 'release/VALIDATION.md');

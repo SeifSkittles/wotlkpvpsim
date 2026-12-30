@@ -1,11 +1,16 @@
-import { Raid, RaidSimRequest, RaidSimResult, SimOptions } from './proto/api';
+import { Player, Raid, RaidSimRequest, RaidSimResult, SimOptions } from './proto/api';
 import { Class, Encounter, EquipmentSpec, Glyphs, ItemSpec, Profession, Race, Stat } from './proto/common';
 import { classGlyphsConfig, classTalentsConfig } from './talents/factory';
 
 export const ADDON_WOW_SLOTS = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18] as const;
 export interface AddonIdentity { name: string; realm: string; class: string; }
 export interface AddonEquipment { slot: number; id: number; enchant: number; gems: number[]; }
+export interface AddonAdviceComparison { label: string; dps: number; stdev: number; iterations: number; equipment: AddonEquipment[]; }
+export type AddonAdviceResult = ReturnType<typeof makeAddonResult> & { advice: {
+	version: number; profileKey: string; scope: string; assumptions: string[]; comparisons: AddonAdviceComparison[];
+} };
 export interface ParsedAddonCharacter {
+	profileKey: string;
 	identity: AddonIdentity;
 	charClass: Class;
 	race: Race;
@@ -14,6 +19,30 @@ export interface ParsedAddonCharacter {
 	glyphs: Glyphs;
 	professions: Profession[];
 	warnings: string[];
+}
+
+// Arrays give Lua 5.1 and JavaScript an identical, order-independent build identity.
+// This is an exact snapshot, not an authentication token.
+export function addonProfileKey(profile: any): string {
+	const equipment = ADDON_WOW_SLOTS.map(slot => {
+		const item = profile.equipment.find((i: any) => i.slot === slot);
+		return [slot, item?.id || 0, item?.enchant || 0, ...[0, 1, 2, 3].map(i => item?.gems?.[i] || 0)];
+	});
+	const talents = profile.talents.trees.map((tree: any) => tree.talents.map((t: any) => [t.tier, t.column, t.rank])
+		.sort((a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1]));
+	const glyphs = profile.glyphs.map((g: any) => [g.socket, g.type, g.spellId]).sort((a: number[], b: number[]) => a[0] - b[0]);
+	const professions = profile.professions.map((p: any) => [p.id, p.rank, p.maxRank]).sort((a: number[], b: number[]) => a[0] - b[0]);
+	const c = profile.character;
+	return JSON.stringify(['opve-build-v1', c.name, c.realm, c.class, c.race, c.level, equipment, talents, glyphs, professions]);
+}
+
+export function addonBuildMatches(imported: ParsedAddonCharacter, player: Player): boolean {
+	const gear = player.equipment;
+	return player.name === imported.identity.name && player.class === imported.charClass && player.race === imported.race
+		&& player.talentsString === imported.talentsString && Glyphs.equals(player.glyphs || Glyphs.create(), imported.glyphs)
+		&& JSON.stringify([player.profession1, player.profession2].filter(p => p !== Profession.ProfessionUnknown).sort()) === JSON.stringify([...imported.professions].sort())
+		&& !!gear && addonEquipment(imported.equipment).every((item, i) => item.id === (gear.items[i]?.id || 0)
+			&& item.enchant === (gear.items[i]?.enchant || 0) && [0, 1, 2, 3].every(g => (item.gems[g] || 0) === (gear.items[i]?.gems[g] || 0)));
 }
 
 const classes: Record<string, Class> = {
@@ -141,10 +170,12 @@ export function parseAddonCharacter(data: string, glyphSpellToItemId: (spellId: 
 		if (!known || seenProfessions.has(id)) throw new Error('Unknown or duplicate profession skill ID.');
 		seenProfessions.add(id);
 		const rank = int(profession.rank, 'profession rank', 0, 450);
+		const maxRank = int(profession.maxRank, 'maximum profession rank', 1, 450);
+		if (rank > maxRank) throw new Error('Profession rank exceeds its maximum.');
 		if (rank >= known.minRank) selectedProfessions.push(known.profession);
 		else warnings.push(`${text(profession.name, 'profession name')} ${rank}: the simulator's endgame profession bonus is disabled.`);
 	}
-	return { identity, charClass, race, equipment: EquipmentSpec.create({ items }), talentsString,
+	return { profileKey: addonProfileKey(profile), identity, charClass, race, equipment: EquipmentSpec.create({ items }), talentsString,
 		glyphs: Glyphs.create({ major1: major[0], major2: major[1], major3: major[2], minor1: minor[0], minor2: minor[1], minor3: minor[2] }),
 		professions: selectedProfessions, warnings };
 }

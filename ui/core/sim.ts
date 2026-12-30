@@ -534,6 +534,19 @@ export class Sim {
 	}
 
 	// Runs the current setup without publishing any results, so that candidate setups can be compared.
+	// An advisor compares immutable requests and needs the selected player's full distribution,
+	// rather than raid-average DPS. Never change live gear or publish these runs as Simulate results.
+	async runFrozenRaidSim(input: RaidSimRequest, signal: AbortSignal, onProgress: (done: number, total: number) => void): Promise<RaidSimResult> {
+		const request = RaidSimRequest.clone(input);
+		await this.waitForInit();
+		if (signal.aborted) throw new SimCancelledError();
+		const result = await this.workerPool.raidSimAsync(request, (progress: ProgressMetrics) => onProgress(progress.completedIterations, progress.totalIterations), { signal });
+		if (signal.aborted) throw new SimCancelledError();
+		if (result.errorResult) throw new SimError(result.errorResult);
+		if (!request.simOptions?.iterations || result.iterationsDone !== request.simOptions.iterations) throw new Error('Comparison did not complete. Run Addon Gear Advice again.');
+		return result;
+	}
+
 	// Fails with SimCancelledError when stopped through signal (see cancelSims).
 	// onProgress gets the iterations done so far.
 	async computeTrialDps(iterations: number, rngSeed: number, signal?: AbortSignal, onProgress?: (completed: number, total: number) => void): Promise<number> {

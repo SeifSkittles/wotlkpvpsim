@@ -1,15 +1,17 @@
-# Warmane Onyxia PvE addon edition — 1.1.0
+# Warmane Onyxia PvE addon edition — 1.2.0
 
 Original simulator/backport: **[Poli93](https://github.com/Poli93/wotlkpvpsim)**. Original simulation framework: **[WoWSims team](https://github.com/wowsims/wotlk)**. The original MIT copyright/license is retained. The addon and web integration are maintained in the SeifSkittles fork; permission reported by the fork owner is not presented as an official endorsement.
 
 ## Install and use
 
-1. Extract `OnyxiaPvE-1.1.0.zip` into the original 3.3.5a client's `Interface/AddOns/`. The resulting file must be `Interface/AddOns/OnyxiaPvE/OnyxiaPvE.toc`, without a duplicated enclosing folder.
+1. Extract `OnyxiaPvE-1.2.0.zip` into the original 3.3.5a client's `Interface/AddOns/`. The resulting file must be `Interface/AddOns/OnyxiaPvE/OnyxiaPvE.toc`, without a duplicated enclosing folder.
 2. Enable **Onyxia PvE** on the character selection screen. Log in and type `/opve`.
 3. Use **Export Character**, copy with Ctrl+C, and open the correct class/spec in the web simulator. The Windows companion is started with `Start Onyxia Sim.cmd` from the extracted full Windows package.
 4. Choose **Import > Onyxia PvE Addon**, paste and import. The active gear, talents, glyphs and eligible profession bonuses are imported. The explicit PvE encounter uses 300 seconds, a level 83 raid boss, 10,643 armor before debuffs, and no health-based early finish. Review raid buffs, consumables, rotation, and boss settings yourself; the addon does not discover your raid's buff composition.
-5. Run **Simulate**. For gear/gem comparisons, change one option at a time or test complete combinations under the same encounter conditions.
-6. Choose **Export > Onyxia PvE Addon Result** after a completed simulation. Back in game, use **Import Result** or `/opve import` to save it.
+5. Press **Addon Gear Advice** to compare safe gem strategies for this equipped build, including Armor Penetration where appropriate. Each setup receives at least 10,000 actual simulation iterations. Review the DPS differences and uncertainty, then press **Copy Advice JSON**.
+6. Back in game, use **Import Result** or `/opve import`, then `/opve advice`. The **Advice / Sims** tab lists exact slot/socket changes and marks advice stale after a build change. Transfers use copy/paste. See the [complete advice guide](docs/ONYXIA_ADVISOR.md) for what is tested and its limits.
+
+For other gear changes, run **Simulate** on complete combinations and use **Export > Onyxia PvE Addon Result**. The first advisor screens ordinary single-stat damage gems; it does not search bags, every upgrade, enchants or talent builds. Meta, hybrid, hit, Expertise and profession gems are preserved. Close results are inconclusive; review your raid assumptions and rerun before spending gold.
 
 If profession headers are collapsed in the Skills pane, expand them and export again. A visible warning explains incomplete profession data. The importer refuses missing/unknown talents, glyphs or equipment it cannot reproduce instead of silently substituting a different setup. Pick the right class/spec before importing; the addon exports the active talent group.
 
@@ -37,7 +39,7 @@ Run with Node 20+ and Go 1.23.4+:
     npm ci
     npm run build
 
-Outputs: the desktop companion in `release/`, a ready-to-install addon ZIP in `release/OnyxiaPvE-1.1.0.zip`, and the same ZIP served from the web app. `npm run build:addon` packages only the addon without Go or npm dependencies. Addon ZIPs contain one top-level `OnyxiaPvE` folder, the complete manifest/source, license, credits and installation guide.
+Outputs: the desktop companion in `release/`, a ready-to-install addon ZIP in `release/OnyxiaPvE-1.2.0.zip`, and the same ZIP served from the web app. `npm run build:addon` packages only the addon without Go or npm dependencies. Addon ZIPs contain one top-level `OnyxiaPvE` folder, the complete manifest/source, license, credits and installation guide.
 
     npm run test:addon
     npm run test:ui

@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -13,7 +14,15 @@ import (
 
 func TestInstallableAddonZip(t *testing.T) {
 	root := repoRoot(t)
-	archive, err := zip.OpenReader(filepath.Join(root, "release", "OnyxiaPvE-1.1.0.zip"))
+	toc, err := os.ReadFile(filepath.Join(root, "addon", "OnyxiaPvE", "OnyxiaPvE.toc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := regexp.MustCompile(`(?m)^## Version: ([\d.]+)`).FindSubmatch(toc)
+	if len(version) != 2 {
+		t.Fatal("Missing addon version")
+	}
+	archive, err := zip.OpenReader(filepath.Join(root, "release", "OnyxiaPvE-"+string(version[1])+".zip"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,6 +195,7 @@ local invalid = {
  function(v) v.equipment[17] = nil end,
  function(v) v.notes[1] = {} end,
 }
+
 for i, mutate in ipairs(invalid) do
     local v = TEST_RESULT(); mutate(v)
     local result, err = P.ValidateResult(v, profile)
@@ -283,5 +293,74 @@ assert(P.body:GetText():find("Equipment matches your current gear", 1, true))
 TEST_ITEMS[1] = "item:47688:3817:41398:40112:49110:0:0:0:80"
 P.RefreshUI()
 assert(P.body:GetText():find("Different equipment", 1, true))
+`)
+}
+
+func TestAdviceBuildKeyAndExactGearRecommendations(t *testing.T) {
+	L := newVM(t, true)
+	root := repoRoot(t)
+	for _, entry := range []struct{ file, global string }{{"rogue-profile.json", "PROFILE_FIXTURE"}, {"rogue-profile-key.txt", "PROFILE_KEY_FIXTURE"}} {
+		data, err := os.ReadFile(filepath.Join(root, "addon", "tests", "fixtures", entry.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		L.SetGlobal(entry.global, lua.LString(strings.TrimSpace(string(data))))
+	}
+	runLua(t, L, `
+TEST_FIRE("PLAYER_LOGIN")
+local P = OnyxiaPvE
+local fixture = assert(P.JSONDecode(PROFILE_FIXTURE))
+assert(P.ProfileKey(fixture) == PROFILE_KEY_FIXTURE, "Lua and TypeScript build keys must be byte-identical")
+local function copy(t) return assert(P.JSONDecode(assert(P.JSONEncode(t)))) end
+local function advice()
+    local value, profile = TEST_RESULT()
+    local equipment = copy(value.equipment)
+    equipment[16].gems[1] = 40117
+    value.advice = {version=1, scope="gems", profileKey=assert(P.ProfileKey(profile)),
+        assumptions=P.JSONArray({"Fixture only. Same frozen settings, independent seeds."}),
+        comparisons=P.JSONArray({{label="Armor Penetration fixture",dps=9900,stdev=228,iterations=10000,equipment=equipment}})}
+    return value, profile
+end
+local value, profile = advice()
+local clean, err = P.ValidateResult(value, profile)
+assert(clean, tostring(err))
+assert(P.AdviceMatches(clean, profile))
+local d, pct, margin, verdict = P.AdviceComparison(clean.result, clean.advice.comparisons[1])
+assert(d > margin and pct > 0 and verdict == "Possible improvement")
+assert(select(4, P.AdviceComparison(clean.result,{dps=9878,stdev=228,iterations=10000})) == "Inconclusive")
+for _, mutate in ipairs({
+    function(p) p.equipment[16].gems[1] = 40117 end,
+    function(p) p.equipment[1].enchant = 0 end,
+    function(p) p.talents.trees[1].talents[1].rank = 4 end,
+    function(p) p.glyphs[1].spellId = 99999 end,
+    function(p) p.professions[1].rank = 410 end,
+    function(p) p.character.race = "Troll" end,
+}) do
+    local changed = copy(profile); mutate(changed)
+    assert(not P.AdviceMatches(clean, changed), "Changed build must make recommendations stale")
+end
+for i, mutate in ipairs({
+    function(v) v.advice.profileKey = "[]" end,
+    function(v) v.advice.profileKey = string.rep("x",16385) end,
+    function(v) v.advice.scope = "all-gear" end,
+    function(v) v.advice.comparisons[1].dps = 0/0 end,
+    function(v) v.advice.comparisons[1].iterations = 9999 end,
+    function(v) v.advice.comparisons[1].equipment[16].id = 123 end,
+    function(v) v.advice.comparisons[1].equipment[16].enchant = 0 end,
+    function(v) v.advice.comparisons[1].equipment = copy(v.equipment) end,
+    function(v) v.advice.assumptions[1] = string.rep("x",1001) end,
+    function(v) v.equipment[1].gems[1] = 40112 end,
+}) do
+    local v, p = advice(); mutate(v)
+    assert(not P.ValidateResult(v,p), "Malformed advice accepted: " .. i)
+end
+P.ShowResultImport(); P.transfer.onAction(assert(P.JSONEncode(value)))
+SlashCmdList.ONYXIAPVE("advice")
+assert(P.tab == 3 and P.body:GetText():find("CURRENT:",1,true))
+assert(P.body:GetText():find("socket 1",1,true) and P.body:GetText():find("9900.0",1,true))
+TEST_ITEMS[16] = "item:51916:3789:40117:0:0:0:0:0:80"
+P.RefreshUI()
+assert(P.body:GetText():find("STALE / UNVERIFIED",1,true))
+assert(not P.AdviceMatches(clean,nil))
 `)
 }

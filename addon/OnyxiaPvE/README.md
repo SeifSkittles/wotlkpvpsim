@@ -1,4 +1,4 @@
-# Onyxia PvE 1.1.0
+# Onyxia PvE 1.2.0
 
 Targets the original **World of Warcraft 3.3.5a, build 12340, Interface 30300** used by Warmane. This is a native Lua addon, not a Retail/Classic addon renamed for Wrath.
 
@@ -16,9 +16,11 @@ Avoid a double folder such as `OnyxiaPvE/OnyxiaPvE/`. Enable **Onyxia PvE** in t
 2. Type `/opve export` or press **Export Character**. Copy the selected JSON with Ctrl+C.
 3. Open the matching class/spec in the web simulator. Choose **Import > Onyxia PvE Addon**, paste, and import.
 4. Review buffs, consumables, rotation and encounter settings. The explicit PvE preset is a fixed 300-second level 83 raid boss, with 10,643 armor before debuffs. Your active spec, gear, gems, enchants, glyphs and eligible profession bonuses come from the addon; the export does not infer a raid's actual buff composition.
-5. Run **Simulate**. Change one choice at a time or compare complete sets.
-6. Choose **Export > Onyxia PvE Addon Result** after a completed run. The web app refuses a stale result after settings change.
-7. Type `/opve import` in game and paste the result. The **Sim Results** tab saves up to ten results per character and identifies equipment that differs from your current set.
+5. Press **Addon Gear Advice** to compare eligible gem strategies with 10,000+ actual simulation iterations per setup. Check the DPS differences and uncertainty, then choose **Copy Advice JSON**.
+6. Type `/opve import` in game and paste the advice. Open `/opve advice` for exact slot/socket changes in **Advice / Sims**. Advice is marked stale if equipment, talents, glyphs, race or profession skill changes.
+7. For other gear combinations use **Simulate**, then **Export > Onyxia PvE Addon Result**. Up to ten results are saved per character.
+
+The first advisor tests a limited set of ordinary single-stat DPS gem replacements. It preserves meta, hybrid, unique, profession, hit and Expertise gems, and checks meta activation. It does not search bags, all gear upgrades or enchants. Approximate 95% margins describe simulation noise; multiple comparisons can overstate a winner, so rerun close choices before buying gems.
 
 The saved result describes the exported web setup. Matching equipment does not prove that talents, buffs, consumables, encounter or rotation match your current play. Actual character/class and realm are checked when importing.
 
@@ -27,7 +29,7 @@ The saved result describes the exported web setup. Matching equipment does not p
 - Character checks: current Expertise, Armor Penetration, rating-derived hit, missing recorded enchants, profession skill thresholds and incomplete profile warnings.
 - **Combat**: effective personal and owned-pet PvE damage, elapsed-segment DPS, top damage sources and miss/dodge/parry counts. Player-controlled opponents are excluded. Combat time includes downtime, so it differs from full-uptime simulated DPS.
 - Draggable panel, local SavedVariables, escape-to-close and copy/paste profile/result dialogs.
-- `/opve`, `/opve export`, `/opve import`, `/opve reset`, `/opve help`.
+- `/opve`, `/opve advice`, `/opve export`, `/opve import`, `/opve reset`, `/opve help`.
 
 ## Engine boundary
 

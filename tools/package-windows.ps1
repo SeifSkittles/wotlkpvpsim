@@ -7,6 +7,9 @@ foreach ($file in @('OnyxiaSim.exe', 'Start Onyxia Sim.cmd', 'LICENSE', 'START_H
     Copy-Item -LiteralPath (Join-Path $release $file) -Destination (Join-Path $stage $file) -Force
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install Onyxia Addon.cmd') -Destination $stage -Force
+Copy-Item -LiteralPath (Join-Path $repo 'docs\ONYXIA_ADVISOR.md') -Destination (Join-Path $stage 'GEAR_ADVICE.md') -Force
+New-Item -ItemType Directory -Path (Join-Path $stage 'docs') -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $repo 'docs\ONYXIA_ADVISOR.md') -Destination (Join-Path $stage 'docs\ONYXIA_ADVISOR.md') -Force
 $addonTarget = Join-Path $stage 'addon\OnyxiaPvE'
 New-Item -ItemType Directory -Path $addonTarget -Force | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $repo 'addon\OnyxiaPvE') -File | Copy-Item -Destination $addonTarget -Force
@@ -19,8 +22,9 @@ ONYXIA PVE - WARMANE WOW 3.3.5a
 4. Restart WoW. Enable Onyxia PvE in the AddOns menu. In game type /opve.
 5. In game choose Export Character (Ctrl+C). In the simulator choose your class,
    Import > Onyxia PvE Addon, then paste and import.
-6. Review raid buffs, consumables, rotation and encounter, then Simulate.
-7. Export > Onyxia PvE Addon Result, then in game /opve import to save the result.
+6. Review raid buffs, consumables, rotation and encounter, then Addon Gear Advice.
+7. Copy Advice JSON, then in game /opve import. Read exact gem changes with /opve advice.
+   For other gear combinations use Simulate > Export > Onyxia PvE Addon Result.
 
 The addon tracks real PvE damage and checks your character. Full DPS simulations
 run in the companion web app, not inside the WoW client.

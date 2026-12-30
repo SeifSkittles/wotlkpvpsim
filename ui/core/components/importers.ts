@@ -236,9 +236,16 @@ export class IndividualOnyxiaPveAddonImporter<SpecType extends Spec> extends Imp
 			this.simUI.player.setInFrontOfTarget(eventID, false);
 			this.simUI.sim.encounter.applyWarmanePvePreset(eventID);
 			this.simUI.addonCharacterIdentity = imported.identity;
+			this.simUI.addonCharacterProfile = imported;
+			this.simUI.addonAdvice = null;
 		});
 		this.close();
-		alert(`Imported ${imported.identity.name} (${imported.identity.realm}) for PvE. Buffs, consumables and rotation were preserved; review them before running.${imported.warnings.length ? '\n\n' + imported.warnings.join('\n') : ''}`);
+		this.simUI.simActionsContainer.querySelector('.addon-import-status')?.remove();
+		const status = document.createElement('p');
+		status.className = 'addon-import-status small alert alert-info mt-2';
+		status.setAttribute('role', 'status');
+		status.textContent = `Imported ${imported.identity.name} (${imported.identity.realm}). Review buffs, consumables and rotation, then choose Addon Gear Advice. ${imported.warnings.join(' ')}`;
+		this.simUI.simActionsContainer.appendChild(status);
 	}
 }
 
