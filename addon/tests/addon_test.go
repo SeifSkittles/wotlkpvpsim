@@ -364,3 +364,86 @@ assert(P.body:GetText():find("STALE / UNVERIFIED",1,true))
 assert(not P.AdviceMatches(clean,nil))
 `)
 }
+
+func TestUpgradeAdviceKindsValidationAndDisplay(t *testing.T) {
+	L := newVM(t, true)
+	runLua(t, L, `
+TEST_FIRE("PLAYER_LOGIN")
+local P = OnyxiaPvE
+local function copy(t) return assert(P.JSONDecode(assert(P.JSONEncode(t)))) end
+local function slot(items, nativeSlot)
+    for _, item in ipairs(items) do if item.slot == nativeSlot then return item end end
+    error("Missing fixture slot")
+end
+local function upgrade(kind)
+    local value, profile = TEST_RESULT()
+    local equipment = copy(value.equipment)
+    local item = slot(equipment, 16)
+    if kind == "gear" then item.id = 50654; item.enchant = 0; item.gems = P.JSONArray({40117})
+    elseif kind == "enchant" then item.enchant = 3790
+    else item.gems[1] = 40117 end
+    value.advice = {version=2,scope="upgrades",profileKey=assert(P.ProfileKey(profile)),
+        assumptions=P.JSONArray({"Fixture only. Same frozen settings."}),
+        comparisons=P.JSONArray({{kind=kind,label="Fixture " .. kind .. " upgrade",source="Database candidate; availability needs checking.",
+            dps=10000,stdev=228,iterations=10000,equipment=equipment,ignoredField="not stored"}})}
+    return value, profile
+end
+for _, kind in ipairs({"gear","enchant","gems"}) do
+    local value, profile = upgrade(kind)
+    local clean, err = P.ValidateResult(value,profile)
+    assert(clean,tostring(err))
+    assert(clean.advice.version == 2 and clean.advice.scope == "upgrades")
+    assert(clean.advice.comparisons[1].kind == kind and clean.advice.comparisons[1].ignoredField == nil)
+    assert(P.AdviceMatches(clean,profile))
+    local changed = copy(profile); changed.character.race = "Troll"
+    assert(not P.AdviceMatches(clean,changed))
+    P.ShowResultImport(); P.transfer.onAction(assert(P.JSONEncode(value)))
+    SlashCmdList.ONYXIAPVE("advice")
+    local body = P.body:GetText()
+    assert(body:find("CURRENT:",1,true) and body:find("Database candidate",1,true))
+    if kind == "gear" then
+        assert(body:find("Item #51916 -> Item #50654",1,true) and body:find("Enchant #3789 -> No enchant",1,true))
+    elseif kind == "enchant" then
+        assert(body:find("Enchant #3789 -> Enchant #3790",1,true))
+    else assert(body:find("socket 1",1,true)) end
+end
+for i, mutate in ipairs({
+    function(v) v.advice.version = 3 end,
+    function(v) v.advice.scope = "gems" end,
+    function(v) v.advice.comparisons[1].kind = "any" end,
+    function(v) v.advice.comparisons[1].kind = nil end,
+    function(v) v.advice.comparisons[1].source = {} end,
+    function(v) v.advice.comparisons[1].source = string.rep("x",601) end,
+    function(v) slot(v.advice.comparisons[1].equipment,16).id = 0 end,
+    function(v) slot(v.advice.comparisons[1].equipment,17).id = 99999 end,
+    function(v) slot(v.advice.comparisons[1].equipment,17).enchant = 0 end,
+    function(v) slot(v.advice.comparisons[1].equipment,17).gems[1] = 40117 end,
+    function(v) v.advice.comparisons[1].equipment = copy(v.equipment) end,
+    function(v) v.advice.comparisons[1].kind = "enchant" end,
+    function(v) v.advice.comparisons[1].kind = "gems" end,
+}) do
+    local value, profile = upgrade("gear"); mutate(value)
+    assert(not P.ValidateResult(value,profile),"Invalid gear payload accepted: " .. i)
+end
+for i, mutate in ipairs({
+    function(v) slot(v.advice.comparisons[1].equipment,16).gems[1] = 40117 end,
+    function(v) slot(v.advice.comparisons[1].equipment,16).id = 50654 end,
+    function(v) slot(v.advice.comparisons[1].equipment,17).enchant = 3790 end,
+}) do
+    local value, profile = upgrade("enchant"); mutate(value)
+    assert(not P.ValidateResult(value,profile),"Invalid enchant payload accepted: " .. i)
+end
+local value, profile = upgrade("gems")
+value.advice.version=1; value.advice.scope="gems"; value.advice.comparisons[1].kind=nil
+local old = assert(P.ValidateResult(value,profile))
+assert(old.advice.version==1 and old.advice.comparisons[1].kind==nil,"Version 1 gem results remain supported")
+local many = upgrade("gems")
+local template = copy(many.advice.comparisons[1])
+for i=2,12 do local row=copy(template); row.label="Fixture choice " .. i; many.advice.comparisons[i]=row end
+assert(P.ValidateResult(many,profile),"Version 2 supports twelve comparisons")
+many.advice.comparisons[13]=copy(template); many.advice.comparisons[13].label="Thirteenth"
+assert(not P.ValidateResult(many,profile),"Version 2 comparison bound enforced")
+many.advice.comparisons[13]=nil; many.advice.version=1; many.advice.scope="gems"
+assert(not P.ValidateResult(many,profile),"Version 1 retains its eight-comparison bound")
+`)
+}

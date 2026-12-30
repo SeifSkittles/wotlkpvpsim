@@ -1,6 +1,6 @@
 -- Original simulator: Poli93/wotlkpvpsim, based on the WoWSims team's MIT project.
 -- Native addon integration for Warmane Wrath 3.3.5a. See LICENSE and CREDITS.md.
-OnyxiaPvE = { VERSION = "1.2.0", MAX_RESULTS = 10 }
+OnyxiaPvE = { VERSION = "1.3.0", MAX_RESULTS = 10 }
 local P = OnyxiaPvE
 
 function P.Print(message)

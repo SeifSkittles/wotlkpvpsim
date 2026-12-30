@@ -1,8 +1,10 @@
-import { addonBuildMatches, AddonAdviceResult, addonRequestMatches, makeAddonResult, ParsedAddonCharacter } from './addon_bridge';
+import { ADDON_WOW_SLOTS, addonBuildMatches, AddonAdviceResult, addonRequestMatches, makeAddonResult, ParsedAddonCharacter } from './addon_bridge';
 import { buildAddonGemCandidates } from './addon_advisor';
+import { buildAddonUpgradeCandidates } from './addon_upgrade_candidates';
 import { Player } from './player';
 import { RaidSimRequest } from './proto/api';
-import { Consumes, Debuffs, IndividualBuffs, PartyBuffs, RaidBuffs, SimDatabase, Spec } from './proto/common';
+import { Consumes, Debuffs, IndividualBuffs, ItemSlot, PartyBuffs, RaidBuffs, SimDatabase, Spec } from './proto/common';
+import { Gear } from './proto_utils/gear';
 import { Sim } from './sim';
 import { SimCancelledError } from './worker_pool';
 
@@ -13,9 +15,21 @@ export function addonAdviceSettingsMatch(sim: Sim, request: RaidSimRequest): boo
 	});
 }
 
+export interface AddonAdviceOptions { kind: 'gear' | 'enchant' | 'gems'; slot: ItemSlot; minItemLevel: number; nameFilter: string; phase: number; }
+interface AdviceCandidate { label: string; gear: Gear; kind?: 'gear' | 'enchant' | 'gems'; source?: string; }
+
+export function addonCandidateRequest(request: RaidSimRequest, candidate: AdviceCandidate, raidIndex: number, iterations: number, seed: bigint): RaidSimRequest {
+	const trial = RaidSimRequest.clone(request), trialPlayer = trial.raid!.parties[Math.floor(raidIndex / 5)].players[raidIndex % 5];
+	trialPlayer.equipment = candidate.gear.asSpec();
+	const db = candidate.gear.toDatabase(), previous = trialPlayer.database || SimDatabase.create();
+	trialPlayer.database = SimDatabase.create({ items: [...previous.items, ...db.items], enchants: [...previous.enchants, ...db.enchants], gems: [...previous.gems, ...db.gems] });
+	trial.simOptions!.iterations = iterations; trial.simOptions!.randomSeed = seed;
+	return trial;
+}
+
 // Every run uses a clone of the same request. The live character and its gems never change.
 export async function runAddonAdvice(sim: Sim, player: Player<Spec>, imported: ParsedAddonCharacter, signal: AbortSignal,
-	onProgress: (label: string) => void): Promise<{ request: RaidSimRequest; payload: AddonAdviceResult }> {
+	onProgress: (label: string) => void, options?: AddonAdviceOptions): Promise<{ request: RaidSimRequest; payload: AddonAdviceResult }> {
 	await sim.waitForInit();
 	if (signal.aborted) throw new SimCancelledError();
 	const request = sim.makeRaidSimRequest(false);
@@ -28,18 +42,43 @@ export async function runAddonAdvice(sim: Sim, player: Player<Spec>, imported: P
 	if (basePlayer.enableItemSwap || basePlayer.enableRelicSwap || basePlayer.metaGemWeave?.enabled || basePlayer.bonusStats?.stats.some(Boolean) || basePlayer.bonusStats?.pseudoStats.some(Boolean)) {
 		throw new Error('Disable item/relic swaps, meta weaving and bonus stats before comparing the equipped addon character.');
 	}
-	const candidates = buildAddonGemCandidates(player.getGear(), player.spec, sim.db.getGems(), player.isBlacksmithing(), sim.getPhase());
+	const kind = options?.kind || 'gems';
+	if (options && (!['gear', 'enchant', 'gems'].includes(kind) || !Number.isInteger(options.slot) || options.slot < 0 || options.slot > 16
+		|| !Number.isInteger(options.minItemLevel) || options.minItemLevel < 0 || options.minItemLevel > 300
+		|| !Number.isInteger(options.phase) || options.phase < 1 || options.phase > 5 || options.nameFilter.length > 100)) throw new Error('Invalid advisor filters.');
+	let candidates: AdviceCandidate[] = kind === 'gems'
+		? buildAddonGemCandidates(player.getGear(), player.spec, sim.db.getGems(), player.isBlacksmithing(), options?.phase || sim.getPhase())
+		: buildAddonUpgradeCandidates(player.getGear(), player.spec, options!.slot, kind, sim.db, imported.professions, options!.phase, player.getFaction());
+	if (kind === 'gear') candidates = candidates.filter(c => c.gear.getEquippedItem(options!.slot)!.item.ilvl >= options!.minItemLevel);
+	if (options?.nameFilter.trim()) candidates = candidates.filter(c => c.label.toLowerCase().includes(options.nameFilter.trim().toLowerCase()));
 	if (player.getGear().getFailedProfessionRequirements(imported.professions).length) throw new Error('Some equipped gems, enchants or items require a profession bonus not present in the export. Resolve the profession warning before running advice.');
-	if (!candidates.length) throw new Error('No safe gem alternatives found. This advisor compares existing ordinary pure damage-stat gems; it preserves meta, hybrid, hit, Expertise and profession gems. Use the gear/batch tools for other upgrades.');
+	if (!candidates.length) throw new Error('No compatible alternatives match these filters. Try another slot, phase or item-name filter. Gems mode preserves special, hybrid, hit, Expertise and profession gems.');
+	if (candidates.length > 120) throw new Error(`${candidates.length} alternatives match. Narrow the name, phase or minimum item level to 120 or fewer before comparing.`);
 	const iterations = Math.max(10000, Math.min(100000, sim.getIterations()));
 	request.simOptions!.iterations = iterations;
 	request.simOptions!.debugFirstIteration = false;
 	request.simOptions!.randomSeed = BigInt(1 + Date.now() % 1000000000);
-	const baseResult = await sim.runFrozenRaidSim(request, signal, (done, total) => onProgress(`Current gear 1/${candidates.length + 1}: ${done}/${total}`));
+	const poolCount = candidates.length;
+	const baseResult = await sim.runFrozenRaidSim(request, signal, (done, total) => onProgress(`Current gear: ${done}/${total}`));
 	if (signal.aborted) throw new SimCancelledError();
+	// Screening only selects which alternatives receive full independent reruns.
+	// Its noisy averages are never exported as upgrade recommendations.
+	if (candidates.length > 8) {
+		const ranked: { candidate: AdviceCandidate; dps: number }[] = [];
+		for (let index = 0; index < candidates.length; index++) {
+			if (signal.aborted) throw new SimCancelledError();
+			const trial = addonCandidateRequest(request, candidates[index], raidIndex, 1000, request.simOptions!.randomSeed + BigInt(100000 + index * 7919));
+			const result = await sim.runFrozenRaidSim(trial, signal, (done, total) => onProgress(`Screening ${index + 1}/${poolCount}: ${done}/${total}`));
+			const output = makeAddonResult(trial, result, imported.identity, raidIndex);
+			ranked.push({ candidate: candidates[index], dps: output.result.dps });
+		}
+		candidates = ranked.sort((a, b) => b.dps - a.dps).slice(0, 8).map(r => r.candidate);
+	}
 	const payload: AddonAdviceResult = { ...makeAddonResult(request, baseResult, imported.identity, raidIndex), advice: {
-		version: 1, profileKey: imported.profileKey, scope: 'gems', comparisons: [], assumptions: [
-			'Limited gem-strategy screening, not an exhaustive gear optimizer. Costs and item availability are not modeled.',
+		version: kind === 'gems' ? 1 : 2, profileKey: imported.profileKey, scope: kind === 'gems' ? 'gems' : 'upgrades', comparisons: [], assumptions: [
+			`Mode: ${kind}; ${poolCount} compatible alternatives matched${options ? `; WoW slot ${ADDON_WOW_SLOTS[options.slot]}, phase <= ${options.phase}, minimum ilvl ${kind === 'gear' ? options.minItemLevel : 'not applicable'}, name filter '${options.nameFilter || 'none'}'` : ''}. Costs, ownership and Warmane availability are not verified.`,
+			poolCount > 8 ? 'All matching alternatives screened at 1,000 iterations; eight highest screening means rerun independently at full iterations. Screening is noisy and can miss the best alternative.' : 'Every matching alternative received a full simulation. This is a limited single-change comparison, not a global gear optimizer.',
+			'Compare each alternative to the equipped baseline separately. Listed gains are not additive. Gear comparisons transfer compatible existing gems/enchants; empty new sockets remain empty.',
 			`${iterations} iterations per setup; independent seeds, approximate 95% difference margins. Multiple comparisons can overstate a winner; rerun close choices before buying.`,
 			'Talents, glyphs, rotation, buffs, debuffs, consumables, target and timing are fixed to the reviewed web setup. They are not detected from your current raid.',
 			...imported.warnings.slice(0, 5),
@@ -55,16 +94,10 @@ export async function runAddonAdvice(sim: Sim, player: Player<Spec>, imported: P
 	} };
 	for (let index = 0; index < candidates.length; index++) {
 		if (signal.aborted) throw new SimCancelledError();
-		const candidate = candidates[index], trial = RaidSimRequest.clone(request);
-		const trialPlayer = trial.raid!.parties[pi].players[mi];
-		trialPlayer.equipment = candidate.gear.asSpec();
-		const db = candidate.gear.toDatabase(), previous = trialPlayer.database || SimDatabase.create();
-		// Keep item-swap/custom definitions and add all candidate gems for fresh workers.
-		trialPlayer.database = SimDatabase.create({ items: [...previous.items, ...db.items], enchants: [...previous.enchants, ...db.enchants], gems: [...previous.gems, ...db.gems] });
-		trial.simOptions!.randomSeed = request.simOptions!.randomSeed + BigInt((index + 1) * 7919);
-		const result = await sim.runFrozenRaidSim(trial, signal, (done, total) => onProgress(`${candidate.label} ${index + 2}/${candidates.length + 1}: ${done}/${total}`));
+		const candidate = candidates[index], trial = addonCandidateRequest(request, candidate, raidIndex, iterations, request.simOptions!.randomSeed + BigInt((index + 1) * 7919));
+		const result = await sim.runFrozenRaidSim(trial, signal, (done, total) => onProgress(`${candidate.label} ${index + 1}/${candidates.length}: ${done}/${total}`));
 		const output = makeAddonResult(trial, result, imported.identity, raidIndex);
-		payload.advice.comparisons.push({ label: candidate.label, dps: output.result.dps, stdev: output.result.stdev, iterations: output.result.iterations, equipment: output.equipment });
+		payload.advice.comparisons.push({ label: candidate.label, ...(kind !== 'gems' ? { kind, source: candidate.source } : {}), dps: output.result.dps, stdev: output.result.stdev, iterations: output.result.iterations, equipment: output.equipment });
 	}
 	if (signal.aborted) throw new SimCancelledError();
 	if (!addonAdviceSettingsMatch(sim, request)) throw new Error('Settings changed while comparing. Run Addon Gear Advice again for the current setup.');

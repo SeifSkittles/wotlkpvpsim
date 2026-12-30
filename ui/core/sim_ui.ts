@@ -63,7 +63,7 @@ export abstract class SimUI extends Component {
 		this.cssClass = config.cssClass;
 		this.cssScheme = config.cssScheme;
 		this.isWithinRaidSim = this.rootElem.closest('.within-raid-sim') != null;
-		config.noticeText = `Warmane 3.3.5a · PvE comparisons and native addon bridge. Original simulator: <a href="https://github.com/Poli93/wotlkpvpsim" target="_blank" rel="noopener noreferrer">Poli93</a>, based on <a href="https://github.com/wowsims/wotlk" target="_blank" rel="noopener noreferrer">WoWSims</a>. <a href="/wotlk/OnyxiaPvE-1.2.0.zip" download>Download the addon</a>. Spec modules remain in development; review raid settings before comparing.`;
+		config.noticeText = `Warmane 3.3.5a · PvE comparisons and native addon bridge. Original simulator: <a href="https://github.com/Poli93/wotlkpvpsim" target="_blank" rel="noopener noreferrer">Poli93</a>, based on <a href="https://github.com/wowsims/wotlk" target="_blank" rel="noopener noreferrer">WoWSims</a>. <a href="/wotlk/OnyxiaPvE-1.3.0.zip" download>Download the addon</a>. Spec modules remain in development; review raid settings before comparing.`;
 		this.rootElem.innerHTML = `
 			<div class="sim-root">
 				<div class="sim-bg"></div>

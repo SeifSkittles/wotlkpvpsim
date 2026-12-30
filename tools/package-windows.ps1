@@ -23,7 +23,8 @@ ONYXIA PVE - WARMANE WOW 3.3.5a
 5. In game choose Export Character (Ctrl+C). In the simulator choose your class,
    Import > Onyxia PvE Addon, then paste and import.
 6. Review raid buffs, consumables, rotation and encounter, then Addon Gear Advice.
-7. Copy Advice JSON, then in game /opve import. Read exact gem changes with /opve advice.
+7. Choose gear upgrades, enchants or gems, pick a slot/phase, then Compare upgrades.
+8. Copy Advice JSON, then in game /opve import. Read exact changes with /opve advice.
    For other gear combinations use Simulate > Export > Onyxia PvE Addon Result.
 
 The addon tracks real PvE damage and checks your character. Full DPS simulations

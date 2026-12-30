@@ -123,8 +123,11 @@ local function keyProfile(raw)
 end
 
 local function validateAdvice(advice, equipment, character, baseline)
-    if type(advice) ~= "table" or advice.version ~= 1 or advice.scope ~= "gems"
-        or not array(advice.comparisons, 8) or baseline.dps <= 0 or baseline.iterations < 1000 then return nil end
+    if type(advice) ~= "table" then return nil end
+    local legacy = advice.version == 1 and advice.scope == "gems"
+    local upgrades = advice.version == 2 and advice.scope == "upgrades"
+    if not (legacy or upgrades) or not array(advice.comparisons, legacy and 8 or 12)
+        or baseline.dps <= 0 or baseline.iterations < 1000 then return nil end
     local sourceProfile = keyProfile(advice.profileKey)
     if not sourceProfile or sourceProfile.character.name ~= character.name or sourceProfile.character.class ~= character.class
         or sourceProfile.character.realm ~= character.realm or not P.ProfileEquipmentMatches(sourceProfile, equipment) then return nil end
@@ -138,21 +141,35 @@ local function validateAdvice(advice, equipment, character, baseline)
         labels[comparison.label] = true
         local candidate = validateEquipment(comparison.equipment)
         if not candidate then return nil end
-        local changed, bySlot = false, {}
+        local kind = legacy and "gems" or comparison.kind
+        if kind ~= "gems" and kind ~= "gear" and kind ~= "enchant" then return nil end
+        if comparison.source ~= nil and (type(comparison.source) ~= "string" or #comparison.source > 600) then return nil end
+        local changedSlots, itemChanges, enchantChanges, gemChanges, bySlot = 0, 0, 0, 0, {}
         for _, item in ipairs(equipment) do bySlot[item.slot] = item end
         for _, item in ipairs(candidate) do
             local old = bySlot[item.slot]
-            if old.id ~= item.id or old.enchant ~= item.enchant then return nil end
-            for socket = 1, 4 do
-                if (old.gems[socket] or 0) ~= (item.gems[socket] or 0) then changed = true end
+            local changed = false
+            if old.id ~= item.id then
+                itemChanges = itemChanges + 1
+                if item.id == 0 then return nil end
+                changed = true
             end
+            if old.enchant ~= item.enchant then enchantChanges = enchantChanges + 1; changed = true end
+            for socket = 1, 4 do
+                if (old.gems[socket] or 0) ~= (item.gems[socket] or 0) then gemChanges = gemChanges + 1; changed = true end
+            end
+            if changed then changedSlots = changedSlots + 1 end
         end
-        if not changed then return nil end
+        if changedSlots == 0 then return nil end
+        if kind == "gems" and (itemChanges ~= 0 or enchantChanges ~= 0 or gemChanges == 0) then return nil end
+        if kind == "enchant" and (itemChanges ~= 0 or enchantChanges ~= 1 or gemChanges ~= 0) then return nil end
+        if kind == "gear" and (itemChanges ~= 1 or changedSlots ~= 1) then return nil end
         comparisons[#comparisons + 1] = {label = comparison.label, dps = comparison.dps, stdev = comparison.stdev,
-            iterations = comparison.iterations, equipment = candidate}
+            iterations = comparison.iterations, equipment = candidate,
+            kind = upgrades and kind or nil, source = upgrades and comparison.source or nil}
     end
     table.sort(comparisons, function(a, b) return a.dps > b.dps end)
-    return {version = 1, scope = "gems", profileKey = advice.profileKey, assumptions = assumptions, comparisons = comparisons}
+    return {version = advice.version, scope = advice.scope, profileKey = advice.profileKey, assumptions = assumptions, comparisons = comparisons}
 end
 
 function P.AdviceMatches(record, profile)
@@ -191,7 +208,7 @@ function P.ValidateResult(value, profile)
     local advice
     if value.advice ~= nil then
         advice = validateAdvice(value.advice, equipment, c, r)
-        if not advice then return nil, "Invalid gem advice or build signature. Export a completed Gear Advice comparison again." end
+        if not advice then return nil, "Invalid gear/enchant/gem advice or build signature. Export a completed Gear Advice comparison again." end
     end
     -- Store only the defined schema; never save executable strings or arbitrary payloads.
     local clean = { format = value.format, version = 1,

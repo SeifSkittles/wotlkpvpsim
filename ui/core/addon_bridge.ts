@@ -5,7 +5,7 @@ import { classGlyphsConfig, classTalentsConfig } from './talents/factory';
 export const ADDON_WOW_SLOTS = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18] as const;
 export interface AddonIdentity { name: string; realm: string; class: string; }
 export interface AddonEquipment { slot: number; id: number; enchant: number; gems: number[]; }
-export interface AddonAdviceComparison { label: string; dps: number; stdev: number; iterations: number; equipment: AddonEquipment[]; }
+export interface AddonAdviceComparison { label: string; kind?: 'gear' | 'enchant' | 'gems'; source?: string; dps: number; stdev: number; iterations: number; equipment: AddonEquipment[]; }
 export type AddonAdviceResult = ReturnType<typeof makeAddonResult> & { advice: {
 	version: number; profileKey: string; scope: string; assumptions: string[]; comparisons: AddonAdviceComparison[];
 } };

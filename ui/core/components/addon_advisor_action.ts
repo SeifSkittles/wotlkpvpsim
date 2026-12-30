@@ -1,16 +1,16 @@
 import type { IndividualSimUI } from '../individual_sim_ui';
 import { addonComparisonMargin95 } from '../addon_advisor';
-import { addonAdviceSettingsMatch, runAddonAdvice } from '../addon_advisor_runner';
+import { AddonAdviceOptions, addonAdviceSettingsMatch, runAddonAdvice } from '../addon_advisor_runner';
 import { AddonAdviceResult } from '../addon_bridge';
-import { Spec } from '../proto/common';
+import { ItemSlot, Spec } from '../proto/common';
+import { slotNames } from '../proto_utils/names';
 import { SimCancelledError } from '../worker_pool';
 import { BaseModal } from './base_modal';
 
 export function addAddonAdvisorAction(simUI: IndividualSimUI<Spec>) {
 	let running: AbortController | null = null;
-	const button = simUI.addAction('Addon Gear Advice', 'addon-advisor-action', async () => {
-		if (running) { simUI.sim.cancelSims(running); button.disabled = true; button.textContent = 'Stopping advice…'; return; }
-		if (!simUI.addonCharacterProfile) { alert('First import your current character: /opve export in WoW, then Import > Onyxia PvE Addon here. Review rotation, buffs, consumables and encounter before running advice.'); return; }
+	const start = async (options: AddonAdviceOptions) => {
+		if (running || !simUI.addonCharacterProfile) return;
 		const abort = new AbortController();
 		running = abort;
 		simUI.setActionsDisabled(true);
@@ -20,7 +20,7 @@ export function addAddonAdvisorAction(simUI: IndividualSimUI<Spec>) {
 		try {
 			const complete = await runAddonAdvice(simUI.sim, simUI.player, simUI.addonCharacterProfile, abort.signal, label => {
 				if (!abort.signal.aborted) button.textContent = `Stop advice — ${label}`;
-			});
+			}, options);
 			simUI.addonAdvice = complete;
 			new AddonAdviceModal(simUI, complete.payload);
 		} catch (error) {
@@ -31,8 +31,33 @@ export function addAddonAdvisorAction(simUI: IndividualSimUI<Spec>) {
 			button.textContent = 'Addon Gear Advice';
 			simUI.setActionsDisabled(false);
 		}
+	};
+	const button = simUI.addAction('Addon Gear Advice', 'addon-advisor-action', () => {
+		if (running) { simUI.sim.cancelSims(running); button.disabled = true; button.textContent = 'Stopping advice…'; return; }
+		if (!simUI.addonCharacterProfile) { alert('First import your current character: /opve export in WoW, then Import > Onyxia PvE Addon here. Review rotation, buffs, consumables and encounter before running advice.'); return; }
+		new AddonAdviceSetupModal(simUI, start);
 	});
-	button.title = 'Import /opve gear, review raid settings, then compare safe gem strategies with full simulations (10,000+ iterations each).';
+	button.title = 'Compare gear or enchants for a slot, or gem strategies, using actual simulations of your imported character.';
+}
+
+class AddonAdviceSetupModal extends BaseModal {
+	constructor(simUI: IndividualSimUI<Spec>, start: (options: AddonAdviceOptions) => Promise<void>) {
+		super(simUI.rootElem, 'addon-advice-setup', { title: 'Choose upgrades to compare', footer: true });
+		const p = document.createElement('p');
+		p.textContent = 'Compare alternatives to your current equipped build. Review raid buffs, rotation and encounter first. Set the phase to content available on your realm; database sources do not guarantee Warmane availability.';
+		this.body.appendChild(p);
+		const field = (name: string, input: HTMLElement) => { const label = document.createElement('label'); label.className = 'd-block mb-3'; label.append(document.createTextNode(name)); input.classList.add('form-control'); label.appendChild(input); this.body.appendChild(label); };
+		const select = (values: [string, string][]) => { const s = document.createElement('select'); for (const [value, name] of values) { const option = document.createElement('option'); option.value = value; option.textContent = name; s.appendChild(option); } return s; };
+		const kind = select([['gear', 'Gear upgrades'], ['enchant', 'Enchants'], ['gems', 'Gem strategies']]); field('Compare', kind);
+		const slot = select([...slotNames].filter(([s]) => simUI.player.getGear().getEquippedItem(s)).map(([s, name]) => [String(s), name])); field('Equipment slot', slot);
+		const phase = select([1, 2, 3, 4, 5].map(n => [String(n), `Phase ${n}`])); phase.value = String(simUI.sim.getPhase()); field('Maximum content phase', phase);
+		const min = document.createElement('input'); min.type = 'number'; min.min = '0'; min.max = '300'; min.value = '200'; field('Minimum item level (gear only)', min);
+		const name = document.createElement('input'); name.type = 'text'; name.maxLength = 100; name.placeholder = 'Optional: item or enchant name'; field('Name contains', name);
+		const update = () => { slot.disabled = kind.value === 'gems'; min.disabled = kind.value !== 'gear'; }; kind.addEventListener('change', update); update();
+		const note = document.createElement('p'); note.textContent = 'Up to 120 compatible alternatives can be compared. Larger pools use 1,000-iteration screening, then independently rerun the top eight at 10,000+ iterations. Screening is noisy. Each recommendation is a separate change; gains are not additive. Gear keeps compatible existing gems/enchants and leaves new empty sockets unfilled. Weapon comparisons keep the current weapon type and hand category.'; this.body.appendChild(note);
+		const run = document.createElement('button'); run.className = 'btn btn-primary'; run.textContent = 'Compare upgrades'; this.footer!.appendChild(run);
+		run.addEventListener('click', () => { this.close(); void start({ kind: kind.value as AddonAdviceOptions['kind'], slot: Number(slot.value) as ItemSlot, minItemLevel: Number(min.value), phase: Number(phase.value), nameFilter: name.value }); });
+	}
 }
 
 export class AddonAdviceModal extends BaseModal {
@@ -40,10 +65,11 @@ export class AddonAdviceModal extends BaseModal {
 		super(simUI.rootElem, 'addon-advice', { title: 'Addon Gear Advice', footer: true, scrollContents: true });
 		const paragraph = (value: string) => { const p = document.createElement('p'); p.textContent = value; this.body.appendChild(p); };
 		paragraph(`${payload.character.name}: current gear ${payload.result.dps.toFixed(1)} DPS. ${payload.result.iterations.toLocaleString()} iterations per setup. These are modeled results under your reviewed raid settings.`);
-		paragraph('Only the listed gem combinations were tested. Positive differences inside the approximate 95% margin are inconclusive. Screening multiple options can overstate a winner; rerun close choices before spending gold.');
+		paragraph('Positive differences inside the approximate 95% margin are inconclusive. Screening multiple options can overstate a winner; rerun close choices before spending gold. Each alternative is compared separately to current gear.');
+		payload.advice.assumptions.slice(0, 3).forEach(paragraph);
 		const table = document.createElement('table');
 		table.className = 'table table-sm';
-		table.innerHTML = '<thead><tr><th>Gem setup</th><th>DPS</th><th>Change ± margin</th><th>Result</th></tr></thead>';
+		table.innerHTML = '<thead><tr><th>Alternative</th><th>DPS</th><th>Change ± margin</th><th>Result</th></tr></thead>';
 		const tbody = document.createElement('tbody'); table.appendChild(tbody); this.body.appendChild(table);
 		for (const candidate of payload.advice.comparisons) {
 			const delta = candidate.dps - payload.result.dps, margin = addonComparisonMargin95(payload.result, candidate);
@@ -53,8 +79,9 @@ export class AddonAdviceModal extends BaseModal {
 				const cell = document.createElement('td'); cell.textContent = value; row.appendChild(cell);
 			}
 			tbody.appendChild(row);
+			if (candidate.source) { const source = document.createElement('tr'), cell = document.createElement('td'); cell.colSpan = 4; cell.textContent = candidate.source; source.appendChild(cell); tbody.appendChild(source); }
 		}
-		paragraph('Copy the advice below, then paste it into /opve import in WoW. Open /opve advice for exact slot/socket changes. If you change your build, export and compare again.');
+		paragraph('Copy the advice below, then paste it into /opve import in WoW. Open /opve advice for exact gear, enchant and socket changes. If you change your build, export and compare again.');
 		const output = document.createElement('textarea');
 		output.className = 'form-control'; output.rows = 5; output.readOnly = true; output.spellcheck = false;
 		output.value = JSON.stringify(payload); this.body.appendChild(output);
