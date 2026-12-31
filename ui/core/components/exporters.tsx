@@ -192,6 +192,14 @@ export class IndividualLinkExporter<SpecType extends Spec> extends Exporter {
 	}
 }
 
+export class IndividualOnyxiaPveAddonExporter<SpecType extends Spec> extends Exporter {
+	constructor(parent: HTMLElement, simUI: IndividualSimUI<SpecType>, private readonly data: string) {
+		super(parent, simUI, { title: 'Onyxia PvE Addon Result — paste in /onyxiapve', header: true, allowDownload: true, icon: IMPORT_EXPORT_ICONS.addon });
+		this.init();
+	}
+	getData(): string { return this.data; }
+}
+
 export class IndividualJsonExporter<SpecType extends Spec> extends Exporter {
 	private readonly simUI: IndividualSimUI<SpecType>;
 

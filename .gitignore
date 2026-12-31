@@ -1,5 +1,7 @@
 # nodejs modules
 node_modules
+.build/
+release/
 ui/core/index.ts
 ui/*/index.html
 .dirstamp

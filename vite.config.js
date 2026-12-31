@@ -8,7 +8,7 @@ export default defineConfig(({ command, mode }) => ({
 	build: {
 		outDir: path.join(__dirname, "dist", "wotlk"),
 		minify: mode === "development" ? false : "terser",
-		sourcemap: command === "serve" ? "inline" : "false",
+		sourcemap: command === "serve" ? "inline" : false,
 		target: ["es2020"],
 		rollupOptions: {
 			input: glob.sync(path.resolve(__dirname, "ui", "**/index.html").replace(/\\/g, "/")),

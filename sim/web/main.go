@@ -53,12 +53,13 @@ func main() {
 	flag.Parse()
 
 	fmt.Printf("Version: %s\n", Version)
-	if !*skipVersionCheck && Version != "development" {
+	if !*skipVersionCheck && Version != "development" && !strings.HasPrefix(Version, "onyxia-") {
 		go func() {
 			resp, err := http.Get("https://api.github.com/repos/wowsims/wotlk/releases/latest")
 			if err != nil {
 				return
 			}
+			defer resp.Body.Close()
 
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
@@ -300,6 +301,7 @@ func (s *server) setupAsyncServer() {
 
 func (s *server) runServer(useFS bool, host string, launchBrowser bool, simName string, wasm bool, inputReader *bufio.Reader) {
 	s.setupAsyncServer()
+	http.HandleFunc("/warmaneArmory", handleWarmaneArmory)
 
 	var fs http.Handler
 	if useFS {
