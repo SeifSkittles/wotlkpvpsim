@@ -9,6 +9,7 @@
 // and a Warmane fetch that takes over 10 s as HTTP 504.
 
 const PAGES = new Set(['summary', 'profile', 'talents']);
+const REALMS = new Set(['Onyxia', 'Icecrown', 'Lordaeron', 'Blackrock']);
 
 const CORS_HEADERS = {
 	'Access-Control-Allow-Origin': '*',
@@ -17,7 +18,7 @@ const CORS_HEADERS = {
 };
 
 function textResponse(body, status) {
-	return new Response(body, { status, headers: { ...CORS_HEADERS, 'Content-Type': 'text/plain; charset=UTF-8' } });
+	return new Response(body, { status, headers: { ...CORS_HEADERS, 'Content-Type': 'text/plain; charset=UTF-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
 
 export default {
@@ -25,13 +26,16 @@ export default {
 		if (request.method === 'OPTIONS') {
 			return new Response(null, { headers: CORS_HEADERS });
 		}
+		if (request.method !== 'GET') {
+			return textResponse('Use GET for armory imports', 405);
+		}
 
 		const url = new URL(request.url);
-		const character = url.searchParams.get('character');
+		const character = url.searchParams.get('character')?.trim();
 		const server = url.searchParams.get('server');
 		const page = url.searchParams.get('page') || 'summary';
 
-		if (!character || !server || character.length > 24 || server.length > 24) {
+		if (!character || !/^\p{L}{2,12}$/u.test(character) || !REALMS.has(server)) {
 			return textResponse('Missing or invalid parameters', 400);
 		}
 		if (!PAGES.has(page)) {
@@ -43,11 +47,15 @@ export default {
 		try {
 			const response = await fetch(targetUrl, {
 				signal: AbortSignal.timeout(10000),
+				redirect: 'manual',
 				headers: {
 					'Accept': 'text/html,application/xhtml+xml',
 					'User-Agent': 'Mozilla/5.0 (compatible; wowsims-warmane-importer)',
 				},
 			});
+			if (response.status >= 300 && response.status < 400) {
+				return textResponse('Unexpected Warmane armory redirect', 502);
+			}
 			const html = await response.text();
 
 			// Warmane's limiter answers with a short "Too many requests" body, sometimes with a 200.
@@ -57,8 +65,9 @@ export default {
 				status: rateLimited ? 429 : response.status,
 				headers: {
 					...CORS_HEADERS,
-					'Content-Type': 'text/html; charset=UTF-8',
+					'Content-Type': 'text/plain; charset=UTF-8',
 					'Cache-Control': 'no-store',
+					'X-Content-Type-Options': 'nosniff',
 				},
 			});
 		} catch (error) {

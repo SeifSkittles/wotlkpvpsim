@@ -1,3 +1,25 @@
+# Onyxia PvE — Warmane WotLK 3.3.5a
+
+**Original simulator/backport: [Poli93](https://github.com/Poli93/wotlkpvpsim). Original framework: [WoWSims team](https://github.com/wowsims/wotlk).** This fork adds the Warmane PvE addon workflow and retains the original MIT license and copyright. It does not claim authorship or official endorsement of the original engine.
+
+**Packages:** `npm run build` creates the companion and `OnyxiaPvE-1.4.0.zip` in `release/`. On Windows, `./tools/package-windows.ps1` also creates `OnyxiaPvE-Windows.zip`. Extract the Windows ZIP, run `Start Onyxia Sim.cmd`, then `Install Onyxia Addon.cmd` and select your WoW folder. Restart WoW and type `/opve`. Published downloads, when available, appear on this fork's [Releases page](https://github.com/SeifSkittles/wotlkpvpsim/releases); branch changes do not imply that a matching release has been published.
+
+**Native addon:** download `OnyxiaPvE-1.4.0.zip` from the matching web app or build it with `npm run build:addon`. Extract the `OnyxiaPvE` folder into your original 3.3.5a client's `Interface/AddOns/` folder and type `/opve`. It captures your active character profile, checks PvE stats, tracks observed NPC damage and displays results copied back from the web simulator. The original Go/WebAssembly engine stays in the web app; it cannot execute inside WoW. See [installation and workflow](WARMANE_PVE_ADDON.md).
+
+**PvE workflow:** in game `/opve export` → web **Import > Onyxia PvE Addon** → review buffs/consumables/rotation → Simulate → **Export > Onyxia PvE Addon Result** → in game `/opve import`. The explicit **Warmane PvE · 3.3.5a** encounter preset uses a 300-second level 83 raid boss. Existing saved custom encounters are preserved until you choose a preset or import an addon profile.
+
+**Healing:** Holy Paladin, Restoration Druid, Restoration Shaman and Healing Priest use effective HPS throughout import, gear advice and `/opve` result display. Review incoming raid damage, co-healers, mana and survival alongside HPS. Healing models remain alpha. See the [healing workflow](docs/ONYXIA_ADVISOR.md#healing-simulations).
+
+**Build:** Node 20+ and Go 1.23.4+, then `npm ci` and `npm run build`. This checks TypeScript, builds all class pages and WebAssembly, packages the native Lua addon, and creates `release/OnyxiaSim.exe` on Windows (`release/OnyxiaSim` elsewhere). `npm run build:addon` packages just the addon and does not require Go or Node dependencies.
+
+**Verify:** `npm test` runs frontend/bridge tests, Lua 5.1 addon tests and the Go core/web/integration suites. `npm run test:addon` runs the addon checks alone. `npm run test:all` also runs every existing class/item suite. Regression references are retained unchanged. See [validation](VALIDATION.md).
+
+Warmane mechanics require validation against live combat logs. Automated tests and stat caps do not establish an item's DPS value or the accuracy of every server implementation. The prior opt-in PvP controls remain available; their documentation is in [WARMANE_ONYXIA.md](WARMANE_ONYXIA.md).
+
+Original project documentation follows. Historical upstream build/download instructions below refer to the original project; use the commands above for this edition.
+
+---
+
 Welcome to the WoW WOTLK Classic simulator! If you have questions or are thinking about contributing, [join our discord](https://discord.gg/jJMPr9JWwx "https://discord.gg/jJMPr9JWwx") to chat!
 
 The primary goal of this project is to provide a framework that makes it easy to build a DPS sim for any class/spec, with a polished UI and accurate results. Each community will have ownership / responsibility over their portion of the sim, to ensure accuracy and that their community is represented. By having all the individual sims on the same engine, we can also have a combined 'raid sim' for testing raid compositions.

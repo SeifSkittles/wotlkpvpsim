@@ -113,7 +113,11 @@ func (spell *Spell) PhysicalCritChance(attackTable *AttackTable) float64 {
 	critRating := spell.Unit.stats[stats.MeleeCrit] +
 		spell.BonusCritRating +
 		attackTable.Defender.PseudoStats.BonusCritRatingTaken
-	return critRating/(CritRatingPerCritChance*100) - attackTable.MeleeCritSuppression
+	critChance := critRating/(CritRatingPerCritChance*100) - attackTable.MeleeCritSuppression
+	if spell.Unit.Type != EnemyUnit {
+		critChance -= attackTable.Defender.resilienceCritReduction()
+	}
+	return max(0, critChance)
 }
 func (spell *Spell) PhysicalCritCheck(sim *Simulation, attackTable *AttackTable) bool {
 	return sim.RandomFloat("Physical Crit Roll") < spell.PhysicalCritChance(attackTable)
@@ -146,7 +150,11 @@ func (spell *Spell) spellCritRating(target *Unit) float64 {
 		target.PseudoStats.BonusSpellCritRatingTaken
 }
 func (spell *Spell) SpellCritChance(target *Unit) float64 {
-	return spell.spellCritRating(target)/(CritRatingPerCritChance*100) - spell.Unit.AttackTables[target.UnitIndex].SpellCritSuppression
+	critChance := spell.spellCritRating(target)/(CritRatingPerCritChance*100) - spell.Unit.AttackTables[target.UnitIndex].SpellCritSuppression
+	if spell.Unit.Type != EnemyUnit {
+		critChance -= target.resilienceCritReduction()
+	}
+	return max(0, critChance)
 }
 func (spell *Spell) MagicCritCheck(sim *Simulation, target *Unit) bool {
 	critChance := spell.SpellCritChance(target)
@@ -492,13 +500,8 @@ func (spell *Spell) TargetDamageMultiplier(attackTable *AttackTable, isPeriodic 
 		multiplier *= attackTable.Defender.PseudoStats.PeriodicPhysicalDamageTakenMultiplier
 	}
 
-	// Idan
-	if len(attackTable.Defender.stats) > int(stats.Resilience) {
-		resilienceRating := attackTable.Defender.stats[stats.Resilience]
-		if resilienceRating > 0 && spell.Unit.Type != EnemyUnit {
-			damageReduction := resilienceRating / ResilienceRatingPerDamageReductionPercent / 100
-			multiplier *= (1 - damageReduction)
-		}
+	if spell.Unit.Type != EnemyUnit {
+		multiplier *= attackTable.Defender.resilienceDamageMultiplier()
 	}
 
 	return multiplier

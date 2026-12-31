@@ -1,0 +1,630 @@
+{
+  "format": "onyxia-pve-character",
+  "version": 1,
+  "client": {
+    "version": "3.3.5",
+    "build": "12340",
+    "interface": 30300
+  },
+  "exportedAt": 1798502400,
+  "character": {
+    "name": "ExampleRogue",
+    "realm": "Onyxia",
+    "level": 80,
+    "class": "ROGUE",
+    "race": "Orc",
+    "faction": "Horde"
+  },
+  "equipment": [
+    {
+      "slot": 1,
+      "id": 47688,
+      "enchant": 3817,
+      "gems": [
+        41398,
+        49110,
+        0
+      ]
+    },
+    {
+      "slot": 2,
+      "id": 50452,
+      "enchant": 0,
+      "gems": [
+        40147,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": 3,
+      "id": 47709,
+      "enchant": 3808,
+      "gems": [
+        40147,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": 15,
+      "id": 47257,
+      "enchant": 3605,
+      "gems": []
+    },
+    {
+      "slot": 5,
+      "id": 50001,
+      "enchant": 3832,
+      "gems": [
+        40112,
+        40112,
+        40147
+      ]
+    },
+    {
+      "slot": 9,
+      "id": 47313,
+      "enchant": 3845,
+      "gems": [
+        0
+      ]
+    },
+    {
+      "slot": 10,
+      "id": 51188,
+      "enchant": 3604,
+      "gems": [
+        40112,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": 6,
+      "id": 50995,
+      "enchant": 3601,
+      "gems": [
+        40150,
+        40112,
+        40112
+      ]
+    },
+    {
+      "slot": 7,
+      "id": 49899,
+      "enchant": 3823,
+      "gems": [
+        40112,
+        40147,
+        40112
+      ]
+    },
+    {
+      "slot": 8,
+      "id": 49895,
+      "enchant": 3606,
+      "gems": [
+        40112,
+        40112,
+        0
+      ]
+    },
+    {
+      "slot": 11,
+      "id": 50401,
+      "enchant": 0,
+      "gems": []
+    },
+    {
+      "slot": 12,
+      "id": 47730,
+      "enchant": 0,
+      "gems": []
+    },
+    {
+      "slot": 13,
+      "id": 50362,
+      "enchant": 0,
+      "gems": []
+    },
+    {
+      "slot": 14,
+      "id": 47214,
+      "enchant": 0,
+      "gems": []
+    },
+    {
+      "slot": 16,
+      "id": 51916,
+      "enchant": 3789,
+      "gems": [
+        40112,
+        0,
+        0
+      ]
+    },
+    {
+      "slot": 17,
+      "id": 47266,
+      "enchant": 3789,
+      "gems": []
+    },
+    {
+      "slot": 18,
+      "id": 47659,
+      "enchant": 0,
+      "gems": []
+    }
+  ],
+  "talents": {
+    "activeGroup": 1,
+    "trees": [
+      {
+        "name": "Assassination",
+        "points": 20,
+        "talents": [
+          {
+            "tier": 1,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 1,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 1,
+            "column": 3,
+            "rank": 5
+          },
+          {
+            "tier": 2,
+            "column": 1,
+            "rank": 3
+          },
+          {
+            "tier": 2,
+            "column": 2,
+            "rank": 2
+          },
+          {
+            "tier": 2,
+            "column": 4,
+            "rank": 0
+          },
+          {
+            "tier": 3,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 3,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 3,
+            "column": 3,
+            "rank": 5
+          },
+          {
+            "tier": 4,
+            "column": 2,
+            "rank": 1
+          },
+          {
+            "tier": 4,
+            "column": 3,
+            "rank": 4
+          },
+          {
+            "tier": 5,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 4,
+            "rank": 0
+          },
+          {
+            "tier": 6,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 6,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 7,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 7,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 7,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 8,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 8,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 9,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 9,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 9,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 10,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 11,
+            "column": 2,
+            "rank": 0
+          }
+        ]
+      },
+      {
+        "name": "Combat",
+        "points": 51,
+        "talents": [
+          {
+            "tier": 1,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 1,
+            "column": 2,
+            "rank": 2
+          },
+          {
+            "tier": 1,
+            "column": 3,
+            "rank": 5
+          },
+          {
+            "tier": 2,
+            "column": 1,
+            "rank": 2
+          },
+          {
+            "tier": 2,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 2,
+            "column": 4,
+            "rank": 5
+          },
+          {
+            "tier": 3,
+            "column": 1,
+            "rank": 1
+          },
+          {
+            "tier": 3,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 3,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 4,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 4,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 4,
+            "column": 3,
+            "rank": 3
+          },
+          {
+            "tier": 4,
+            "column": 4,
+            "rank": 5
+          },
+          {
+            "tier": 5,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 2,
+            "rank": 1
+          },
+          {
+            "tier": 5,
+            "column": 3,
+            "rank": 5
+          },
+          {
+            "tier": 6,
+            "column": 2,
+            "rank": 2
+          },
+          {
+            "tier": 6,
+            "column": 3,
+            "rank": 2
+          },
+          {
+            "tier": 7,
+            "column": 1,
+            "rank": 3
+          },
+          {
+            "tier": 7,
+            "column": 2,
+            "rank": 1
+          },
+          {
+            "tier": 7,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 8,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 8,
+            "column": 3,
+            "rank": 5
+          },
+          {
+            "tier": 9,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 9,
+            "column": 2,
+            "rank": 1
+          },
+          {
+            "tier": 9,
+            "column": 3,
+            "rank": 2
+          },
+          {
+            "tier": 10,
+            "column": 2,
+            "rank": 5
+          },
+          {
+            "tier": 11,
+            "column": 2,
+            "rank": 1
+          }
+        ]
+      },
+      {
+        "name": "Subtlety",
+        "points": 0,
+        "talents": [
+          {
+            "tier": 1,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 1,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 1,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 2,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 2,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 2,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 3,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 3,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 3,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 4,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 4,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 4,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 5,
+            "column": 4,
+            "rank": 0
+          },
+          {
+            "tier": 6,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 6,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 7,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 7,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 7,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 8,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 8,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 9,
+            "column": 1,
+            "rank": 0
+          },
+          {
+            "tier": 9,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 9,
+            "column": 3,
+            "rank": 0
+          },
+          {
+            "tier": 10,
+            "column": 2,
+            "rank": 0
+          },
+          {
+            "tier": 11,
+            "column": 2,
+            "rank": 0
+          }
+        ]
+      }
+    ]
+  },
+  "glyphs": [
+    {
+      "socket": 1,
+      "type": 1,
+      "spellId": 56801
+    },
+    {
+      "socket": 3,
+      "type": 1,
+      "spellId": 63252
+    },
+    {
+      "socket": 5,
+      "type": 1,
+      "spellId": 56821
+    }
+  ],
+  "professions": [
+    {
+      "id": 202,
+      "name": "Engineering",
+      "rank": 409,
+      "maxRank": 450
+    },
+    {
+      "id": 755,
+      "name": "Jewelcrafting",
+      "rank": 72,
+      "maxRank": 150
+    }
+  ],
+  "warnings": []
+}

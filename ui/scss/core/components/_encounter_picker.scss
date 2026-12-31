@@ -22,6 +22,20 @@
 		width: 100%;
 		margin-bottom: 0.5rem;
 	}
+
+	.onyxia-pvp-picker {
+		> button {
+			width: 100%;
+		}
+
+		.picker-group {
+			flex-direction: column;
+
+			> * {
+				margin-right: 0;
+			}
+		}
+	}
 }
 
 // The settings of a boss, e.g. the times of its waves. Hidden for a boss without any.
